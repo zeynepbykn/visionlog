@@ -1,0 +1,6 @@
+-r requirements.txt
+opencv-python>=4.10,<5
+ultralytics>=8.3,<9
+
+# CUDA/PyTorch kurulumu eğitim bilgisayarına göre ayrıca doğrulanmalıdır.
+# Ortak çalışan kurulum doğrulandıktan sonra kesin sürümleri docs/setup.md'ye yazın.
