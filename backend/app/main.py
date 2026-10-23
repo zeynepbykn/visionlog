@@ -1,5 +1,6 @@
 import os
 import shutil
+import json
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from db.database import get_connection
 from schemas.isletme import IsletmeCreate
@@ -80,3 +81,35 @@ def upload_video(isletme_id: int = Form(...), file: UploadFile = File(...)):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/bolgeler/")
+def create_bolge(bolge: BolgeCreate):
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        
+        # Python listesini PostgreSQL'in anlayacağı JSON formatına çeviriyoruz
+        koordinatlar_json = json.dumps(bolge.koordinatlar)
+        
+        cursor.execute(
+            "INSERT INTO bolgeler (video_id, isim, koordinatlar) VALUES (%s, %s, %s) RETURNING id, isim, eklenme_tarihi;",
+            (bolge.video_id, bolge.isim, koordinatlar_json)
+        )
+        
+        yeni_bolge = cursor.fetchone()
+        conn.commit()
+        
+        cursor.close()
+        conn.close()
+        
+        return {
+            "mesaj": "Bölge başarıyla eklendi",
+            "veri": {
+                "id": yeni_bolge[0],
+                "video_id": bolge.video_id,
+                "isim": yeni_bolge[1],
+                "eklenme_tarihi": yeni_bolge[2]
+            }
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))    

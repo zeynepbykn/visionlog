@@ -34,3 +34,6 @@ artifacts/
 .idea/
 .DS_Store
 *.log
+#yuklenen gorsel vıdeolar icin
+uploads/
+
