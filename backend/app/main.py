@@ -1,11 +1,40 @@
-"""Yalnızca API başlangıcı; analiz ve veritabanı henüz bağlı değildir."""
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from db.database import get_connection
+from schemas.isletme import IsletmeCreate
 
-from fastapi import FastAPI
+app = FastAPI(title="VisionLog API")
 
-app = FastAPI(title="VisionLog API", version="0.1.0")
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "message": "API is running"}
 
-
-@app.get("/health", tags=["system"])
-def health() -> dict[str, str]:
-    """Sadece API'nin yanıt verdiğini gösterir; DB/model kontrolü değildir."""
-    return {"status": "ok", "service": "visionlog-api"}
+@app.post("/isletmeler/")
+def create_isletme(isletme: IsletmeCreate):
+    try:
+        conn = get_connection()#PostgreSQL kapısını açıyoruz.
+        cursor = conn.cursor()
+        
+        cursor.execute(
+            "INSERT INTO isletmeler (isim) VALUES (%s) RETURNING id, isim, kayit_tarihi;",
+            (isletme.isim,) # %s kod koruma sağlar 
+            #"Bu %s yerine gelecek olan şey sadece saf bir veridir, içinde SQL komutları
+            #  yazsa bile onu asla çalıştırılabilir bir kod olarak okuma.
+        )
+        
+        yeni_isletme = cursor.fetchone()
+        conn.commit()
+        
+        cursor.close()
+        conn.close()
+        
+        return {
+            "mesaj": "İşletme başarıyla eklendi",
+            "veri": {
+                "id": yeni_isletme[0],
+                "isim": yeni_isletme[1],
+                "kayit_tarihi": yeni_isletme[2]
+            }
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
