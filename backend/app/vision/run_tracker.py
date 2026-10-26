@@ -1,58 +1,61 @@
+"""
+=============================================================================
+VISIONLOG PROJESİ — 4. GÜN MODÜL TEST VE BARET EŞLEŞTİRME BETİĞİ
+=============================================================================
+Sorumlu: Kişi 2
+=============================================================================
+"""
+
 import sys
 import os
 
-# Projenin 'backend' klasörünü Python arama yoluna ekliyoruz
+# [2. GÜN GÖREVİ]: Path (Modül Yolu) Ayarı
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
-
-from app.vision.person_tracker import PersonTracker
 
 import cv2
 from app.vision.person_tracker import PersonTracker
 
+
 def run_test(video_path: str):
-    """
-    Test Çalıştırıcı:
-    Verilen yoldaki video dosyasını OpenCV ile açar, ilk 30 karesini işler 
-    ve elde edilen tespit verilerini terminale yazdırır.
-    """
-    # Videoyu açıyoruz
     cap = cv2.VideoCapture(video_path)
     
-    # Video dosyasının doğru şekilde açılıp açılmadığını kontrol ediyoruz
     if not cap.isOpened():
         print(f"Hata: Video dosyası açılamadı veya bulunamadı -> {video_path}")
         return
 
-    # Videonun FPS (saniyedeki kare sayısı) bilgisini okuyoruz
     fps = cap.get(cv2.CAP_PROP_FPS)
-    
-    # Kişi takip modülümüzü başlatıyoruz
     tracker = PersonTracker()
     frame_count = 0
 
-    print("--- Video İşleme Başladı ---")
+    # [4. GÜN TESTİ]: Beyza'dan (Kişi 1) gelebilecek örnek normalize baret kutuları [sol, üst, sağ, alt]
+    mock_helmet_detections = [
+        [0.2600, 0.1300, 0.3100, 0.2000]  # Örnek kafa üstü baret kutusu
+    ]
+
+    print("--- 4. GÜN: KİŞİ TAKİP VE BARET EŞLEŞTİRME TESTİ BAŞLADI ---")
     
     while cap.isOpened():
-        # Kare kare okuma yapıyoruz (ret: kare okundu mu?, frame: kare görüntüsü)
         ret, frame = cap.read()
         
-        # Video bittiyse veya ilk 30 kare işlendiyse testi sonlandırıyoruz
         if not ret or frame_count > 30:
             break
 
-        # Mevcut kareyi PersonTracker modülümüzden geçiriyoruz
-        detections = tracker.process_video_frame(frame, frame_count, fps)
+        # [4. GÜN GÖREVİ]: Baret listesi ile birlikte modülü çağırıyoruz
+        detections, current_frame = tracker.process_video_frame(
+            frame, 
+            frame_count, 
+            fps, 
+            helmet_detections=mock_helmet_detections
+        )
         
-        # Her tespit edilen kişi verisini terminal ekranına yazdırıyoruz
         for det in detections:
-            print(det)
+            print(f"4. Gün Çıktısı (Baret Durumu Dahil): {det}")
 
         frame_count += 1
 
-    # Video kaynağını serbest bırakıyoruz
     cap.release()
-    print("--- Video İşleme Bitti ---")
+    print("--- 4. GÜN TESTİ BAŞARIYLA TAMAMLANDI ---")
+
 
 if __name__ == "__main__":
-    # Test etmek istediğiniz örnek MP4 videosunun yolunu buraya yazabilirsiniz
-    run_test("test_video.mp4") 
+    run_test("test_video.mp4")
