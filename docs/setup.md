@@ -1,80 +1,79 @@
-# Yerel kurulum
+# Windows PowerShell ile yerel kurulum
 
-## Mevcut başlangıç
+Komutlar `visionlog` depo kökündeki PowerShell terminalinden çalıştırılır.
+Raporda geliştirme için Python 3.12 ve Node.js 22.18 planlanmıştır. Önce
+sürümleri kontrol edin:
 
-Başlangıç iskeleti Python 3.12 ile hazırlanmıştır. Herkes ayrı `.venv` kullanır.
-API sağlık kontrolü ve minimal Vue başlangıcı vardır; analiz henüz yoktur. Aşağıdaki komutlar
-depo kökünden başlar:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r backend/requirements-dev.txt
-cd backend
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```powershell
+py -3.12 --version
+node --version
+npm --version
 ```
 
-Kontrol: http://127.0.0.1:8000/health
+Komut bulunamıyorsa ilgili sürüm kurulmadan sonraki kuruluma geçmeyin. Bu
+bilgisayarda daha önce oluşturulmuş `.venv` Python 3.13 kullanıyor; Python
+3.12 ortamı olarak kabul edilmemeli ve otomatik silinmemelidir. Aşağıdaki
+sanal ortam oluşturma adımı, `.venv` bulunmayan yeni bir çalışma kopyası içindir.
+
+## Backend
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+```
+
+API sağlık kontrolü: http://127.0.0.1:8000/health
 
 API belgeleri: http://127.0.0.1:8000/docs
 
-Başka terminalde, depo kökünden:
+Testleri ayrı bir PowerShell terminalinde, yine depo kökünden çalıştırın:
 
-```bash
-source .venv/bin/activate
-cd backend
-python -m pytest
+```powershell
+.\.venv\Scripts\python.exe -m pytest -c backend\pytest.ini backend\tests
 ```
 
-Bu bilgisayarda ROS ortam değişkenleri pytest'e ilgisiz eklentiler taşıyabiliyor.
-ROS kaynaklı import hatası görülürse, yalnızca bu komut için yalıtılmış test:
+Görüntü işleme paketleri yalnızca bu modüllerde çalışan üyeler tarafından
+gerektiğinde kurulacaktır:
 
-```bash
-env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-vision.txt
 ```
 
-Bu işlem ROS kurulumunu veya shell ayarlarınızı değiştirmez.
+Model paketleri büyük bağımlılıklar indirebilir. PyTorch/CUDA uyumu
+kullanılacak bilgisayarda ayrıca kontrol edilmelidir. Geometri modülünü
+denemek için görüntü işleme paketleri gerekmez.
 
-Görüntü işleme sorumluları gerekirse depo kökünde ayrıca kurar:
+## PostgreSQL ve yerel ayarlar
 
-```bash
-python -m pip install -r backend/requirements-vision.txt
-```
-
-Bu kurulum büyük bağımlılıklar indirebilir; CUDA/PyTorch uygunluğu ayrı kontrol
-edilmelidir. Her ekip üyesinin model paketlerini kurması şart değildir.
-
-## PostgreSQL ve ayarlar — henüz entegrasyon yok
-
-Backend sorumlusu ayrı `visionlog_dev` veritabanı ve sınırlı bir uygulama
-kullanıcısı hazırlayacak; başka dersin veritabanı değiştirilmemeli.
-VS Code'da backend/.env.example dosyasını backend/.env adıyla kopyalayıp
-kendi yerel bilgilerinizi girin. .env okuma ve DB bağlantısı henüz uygulanmadı.
-Tablo değişiklikleri sürümlü migration ile paylaşılmalı; elle yapılan ve
-belgelenmeyen SQL değişiklikleri ortak çalışma yöntemi olmamalı.
+Sude, geliştirme için ayrı `visionlog_dev` veritabanını ve sınırlı yetkili
+uygulama kullanıcısını hazırlayacaktır. `backend/.env.example` yalnızca
+örnektir; gerçek bilgiler `backend/.env` içinde tutulur ve Git'e eklenmez.
+Veritabanı bağlantısı ve `schema.sql` ilk olarak Sude'nin dalına eklenmiştir;
+`main`e alınana ve yerel kurulumda denenene kadar ortak çalışan altyapı olarak
+kabul edilmez. Tablo değişiklikleri ve API alanları `docs/contracts.md` ile
+birlikte gözden geçirilmelidir.
 
 ## Frontend
 
-Node.js 22.12+ gerekir. Bu bilgisayardaki Node.js 18 sürümü otomatik değiştirilmedi.
-Uygun Node sürümü hazır olduğunda depo kökünden:
+Node.js 22.18 hazır olduğunda depo kökündeki PowerShell terminalinden:
 
-```bash
-cd frontend
-npm install
+```powershell
+Set-Location frontend
+npm ci
 npm run dev
 ```
 
-Adres: http://127.0.0.1:5173. Backend açıkken bağlantı kontrolü denenebilir.
-İlk kurulumda oluşan package-lock.json paylaşılmalı; ekipte devam eden kurulumlar
-`npm ci` ile yapılmalı. Geliştirmede Vite /health ve /api isteklerini backend'e
-aktarır. Üretim dağıtımı/CORS ayrı yapılandırılacak.
+Adres: http://127.0.0.1:5173. `package-lock.json` çalışma dalına eklenmiştir.
+Derleme kontrolü `npm run build` ile yapılır. `node_modules` ve `dist` Git'e
+eklenmez. Vite geliştirme ortamında `/health` ve `/api` isteklerini yerel
+FastAPI sunucusuna yönlendirir. API ve arayüz için ayrı terminaller gerekir.
 
 ## Veri ve çalışma dosyaları
 
-Depo kökündeki storage/, datasets/, artifacts/ ve runs/ yerel dizinlerdir.
-Gerektiğinde kod veya kurulum sırasında oluşturulur. Veri paylaşımı için
-izinli ortak kaynak kullanın; kaynak ve sürümleri docs/data.md'ye kaydedin.
-
+`storage/`, `datasets/`, `artifacts/` ve `runs/` gerektiğinde yerel olarak
+oluşturulur; Git'e eklenmez. Yalnızca kullanımına izin verilen video ve veri
+kaynakları kullanılır; kaynak ve test ayrımı `docs/data.md` içinde kaydedilir.
 İlk başarılı entegrasyonda kesin paket sürümleri ve demo bilgisayarının
-özellikleri kaydedilmeli. Bu başlangıçtaki sürüm aralıkları doğrulanmış kilit
-dosyası değildir.
+özellikleri not edilir. Gereksinim dosyalarındaki aralıklar doğrulanmış kilit
+sürümleri değildir.

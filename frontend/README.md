@@ -5,9 +5,9 @@ MP4 önizleme ve bölge köşesi çizme ekranı bulunur. Video sunucuya yüklenm
 bölge kaydetme ve olay ekranları henüz bağlanmamıştır. Raporda
 Node.js 22.18 planlanmıştır; kurulum ve derleme bu sürümle doğrulanmalıdır.
 
-Node hazır olduğunda bu klasörde `npm install`, ardından `npm run dev` çalıştırılır.
-Yeni başlangıç projesi oluşturmayın. İlk kurulumun oluşturduğu package-lock.json
-Git'e eklenir, sonraki kurulumlarda `npm ci` kullanılır. node_modules eklenmez.
+Node hazır olduğunda bu klasörde `npm ci`, ardından `npm run dev` çalıştırılır.
+`npm run build` derleme kontrolüdür. Yeni başlangıç projesi oluşturmayın;
+`package-lock.json` depodadır, `node_modules` ve `dist` Git'e eklenmez.
 Geliştirmede Vite proxy backend'e yönlendirir; üretim dağıtımı ayrıca tasarlanır.
 
 ## Planlanan prototip ekranları
