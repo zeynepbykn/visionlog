@@ -10,10 +10,11 @@ node --version
 npm --version
 ```
 
-Komut bulunamıyorsa ilgili sürüm kurulmadan sonraki kuruluma geçmeyin. Bu
-bilgisayarda daha önce oluşturulmuş `.venv` Python 3.13 kullanıyor; Python
-3.12 ortamı olarak kabul edilmemeli ve otomatik silinmemelidir. Aşağıdaki
-sanal ortam oluşturma adımı, `.venv` bulunmayan yeni bir çalışma kopyası içindir.
+Komut bulunamıyorsa ilgili sürüm kurulmadan sonraki kuruluma geçmeyin.
+Bilgisayarınızdaki mevcut `.venv` farklı bir Python sürümüyle oluşturulmuş
+olabilir; sürümünü kontrol etmeden Python 3.12 ortamı saymayın ve otomatik
+silmeyin. Aşağıdaki sanal ortam oluşturma adımı, `.venv` bulunmayan yeni bir
+çalışma kopyası içindir.
 
 ## Backend
 
@@ -60,14 +61,17 @@ Node.js 22.18 hazır olduğunda depo kökündeki PowerShell terminalinden:
 
 ```powershell
 Set-Location frontend
-npm ci
+npm install
 npm run dev
 ```
 
-Adres: http://127.0.0.1:5173. `package-lock.json` çalışma dalına eklenmiştir.
-Derleme kontrolü `npm run build` ile yapılır. `node_modules` ve `dist` Git'e
-eklenmez. Vite geliştirme ortamında `/health` ve `/api` isteklerini yerel
-FastAPI sunucusuna yönlendirir. API ve arayüz için ayrı terminaller gerekir.
+Adres: http://127.0.0.1:5173. `main`de henüz `package-lock.json` yoktur;
+Zeynep'in dalında bulunur. Kilit dosyası `main`e alındıktan sonraki kurulumlarda
+`npm ci` kullanılır. Bu arada yerel kurulumun ürettiği ayrı kilit dosyasını
+`main`e göndermeyin. Derleme kontrolü `npm run build` ile yapılır.
+`node_modules` ve `dist` Git'e eklenmez. Vite geliştirme ortamında `/health`
+ve `/api` isteklerini yerel FastAPI sunucusuna yönlendirir. API ve arayüz için
+ayrı terminaller gerekir.
 
 ## Veri ve çalışma dosyaları
 

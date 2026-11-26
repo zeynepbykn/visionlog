@@ -11,14 +11,14 @@ Baret ve bölgedeki kişi kapasitesi de proje kapsamındaki kurallardır. Gerçe
 kurulumu ve canlı IP kamera bağlantısı bu dönem prototipinin tamamlanmış işlevleri
 değildir; fabrika kayıtlarıyla olası pilot, gerekli izinler sağlanırsa ayrıca yapılır.
 
-Depoda `/health` API'si, kişi tespiti/takibi için ilk kod, bölge geometrisi,
-kişi sayımı ve testler ile **yerel** MP4 önizleme/bölge çizimi vardır. Video
-önizleme ekranından sunucuya yüklenmez;
-olay oluşturma ve web ekranına kaydetme zinciri henüz bağlanmamıştır. Sude'nin
-API/PostgreSQL çalışması ayrı bir daldadır; `main`de tamamlanmış API olarak
-gösterilmez. Baret modeli eğitimi ve kullanıcı yetkilendirmesi de doğrulanmış
-uçtan uca işlevler değildir. [Ortak veri sözleşmesindeki](docs/contracts.md)
-alan adları ve açık entegrasyon işleri kod yazmadan önce okunmalıdır.
+`main` dalında `/health` API'si ve kişi tespiti/takibi için ilk kod bulunur.
+Bölge geometrisi, kişi sayımı, testler ve **yerel** MP4 önizleme/bölge çizimi
+Zeynep'in `feat/zeynep-zone-geometry` dalındadır; henüz `main`e alınmamıştır.
+Bu ekranda video sunucuya yüklenmez. Sude'nin API/PostgreSQL çalışması da ayrı
+bir daldadır. Olay oluşturma ve web ekranına kayıt zinciri, baret modeli
+eğitimi ve kullanıcı yetkilendirmesi doğrulanmış uçtan uca işlevler değildir.
+[Ortak veri sözleşmesindeki](docs/contracts.md) alan adları ve açık
+entegrasyon işleri kod yazmadan önce okunmalıdır.
 
 ## Klasörler ve sorumlular
 
@@ -26,10 +26,10 @@ alan adları ve açık entegrasyon işleri kod yazmadan önce okunmalıdır.
 | --- | --- |
 | `backend/scripts/` | Veri hazırlama, baret modeli ve değerlendirme — Beiza Achmet |
 | `backend/app/vision/` | MP4 okuma, kişi tespiti ve takip; ByteTrack seçimini doğrulama — Kübra Topcu |
-| `backend/app/rules/geometry.py` | Bölge geometrisi ve anlık kişi sayımı — Zeynep Baykan |
+| `backend/app/rules/geometry.py` | Zeynep dalında bölge geometrisi ve anlık kişi sayımı — Zeynep Baykan |
 | `backend/app/rules/` içindeki olay modülleri | Zamansal kurallar ve olay oluşturma — Fuat Efe Özdemir |
 | `backend/app/api/`, `db/`, `worker/` | FastAPI, PostgreSQL, analiz işi ve kayıt API'leri — Sude Özbay |
-| `frontend/src/components/VideoZoneSetup.vue` | Yerel MP4 önizleme ve bölge çizimi — Zeynep Baykan |
+| `frontend/src/components/VideoZoneSetup.vue` | Zeynep dalında yerel MP4 önizleme ve bölge çizimi — Zeynep Baykan |
 | `frontend/src/` içindeki diğer ekran ve servisler | Sunucuya yükleme/API bağlantıları — Sude ile Zeynep; olay listesi ve kanıt inceleme — Fuat |
 | `backend/tests/` | Her üyenin kendi modülü için kontrolleri; bütünleşik testler — tüm ekip |
 | `docs/` | Görev takibi, ortak kararlar, veri ve deneme kayıtları — tüm ekip |

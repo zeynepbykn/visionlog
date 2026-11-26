@@ -18,8 +18,10 @@ Bu projede görev takibi için GitHub Issues kullanılmaz.
    kodu `main`de çalışıyor gibi anlatmayın.
 4. İlgili test veya elle kontrol adımını çalıştırın. `git diff` ve `git status`
    ile değişiklikleri gözden geçirip yalnızca ilgili dosyaları `git add` ile seçin.
-5. Commit edip kendi dalınızı GitHub'a gönderin. Pull Request'i bir ekip üyesi
-   inceledikten sonra ortak çalışan sürümü koruyarak `main` ile birleştirin.
+5. Kod değişikliklerini commit edip kendi dalınızı GitHub'a gönderin. Pull
+   Request'i bir ekip üyesi inceledikten sonra ortak çalışan sürümü koruyarak
+   `main` ile birleştirin. Ekipçe kararlaştırılmış yalnızca Markdown düzeltmeleri,
+   güncel `main` üzerinde kontrol edilip doğrudan `main`e gönderilebilir.
 
 Doğrudan `main` üzerinde günlük geliştirme veya force push yapmayın. Çatışmayı
 ilgili dosyaları değiştiren üyeler birlikte çözsün. Video, veri kümesi, model
