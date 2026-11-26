@@ -1,9 +1,12 @@
 # Arayüz kaynakları
 
-Arayüz geliştikçe kullanılacak düzen:
+Arayüz kaynaklarının düzeni:
 
-- components/: video önizleme, bölge çizimi, olay listesi.
-- services/: backend istekleri; API adresi tek yerden ayarlanmalı.
-- views/: analiz ekranı.
+- `components/`: Zeynep'in `VideoZoneSetup.vue` dosyası yerel MP4 önizleme ve
+  bölge çizimini yapar. Fuat'ın olay listesi ve kanıt inceleme bileşenleri
+  henüz eklenmemiştir.
+- `services/`: Sude'nin koordinasyonuyla backend istekleri;
+  mevcut `services/api.js` yalnızca `/health` isteğini içerir.
+- `views/`: Gerekirse bu bileşenlerin birleştirileceği analiz ekranı.
 
 İlk sürüm için çok sayıda sayfa veya ek durum yönetimi kütüphanesi gerekmez.
