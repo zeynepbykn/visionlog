@@ -4,7 +4,11 @@ from datetime import datetime
 from typing import Any
 from pydantic import BaseModel
 
+class AnalysisCreate(BaseModel):
+    """POST /api/analyses isteğinde frontend'den beklenen gövde."""
 
+    video_id: int
+    
 class AnalysisResponse(BaseModel):
     """Bir analiz işinin durumunu ve zaman bilgilerini döndürür."""
 

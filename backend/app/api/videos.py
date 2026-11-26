@@ -6,6 +6,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 
 from app.db.database import get_connection
@@ -73,3 +74,48 @@ def list_videos():
                 """
             )
             return cur.fetchall()
+
+
+@router.get("/{video_id}", response_model=VideoResponse)
+def get_video(video_id: int):
+    """Tek bir videonun veritabanı bilgilerini döndürür."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT id, filename, file_path, preview_path, status, created_at
+                FROM videos
+                WHERE id = %s
+                """,
+                (video_id,),
+            )
+            video = cur.fetchone()
+
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video bulunamadı.")
+
+    return video
+
+
+@router.get("/{video_id}/preview")
+def get_video_preview(video_id: int):
+    """Videonun önizleme görselini (preview_path) dosya olarak döndürür."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                "SELECT preview_path FROM videos WHERE id = %s",
+                (video_id,),
+            )
+            video = cur.fetchone()
+
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video bulunamadı.")
+
+    if not video["preview_path"]:
+        raise HTTPException(status_code=404, detail="Bu video için henüz önizleme oluşturulmamış.")
+
+    preview_file = Path(video["preview_path"])
+    if not preview_file.exists():
+        raise HTTPException(status_code=404, detail="Önizleme dosyası diskte bulunamadı.")
+
+    return FileResponse(path=preview_file)
