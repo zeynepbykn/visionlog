@@ -1,7 +1,8 @@
-# Fizibilite kanıt günlüğü
+# Prototip deneme ve ölçüm günlüğü
 
-Bu dosyayı son gün değil, her denemede güncelleyin. Aşağıdakiler sonuç değil,
-doldurulacak başlıklardır.
+Fizibilite raporu teslim edilmiştir. Bundan sonraki geliştirme ve final
+değerlendirmesi için her denemenin sonucunu aynı gün kaydedin. Aşağıdaki
+alanlar şablondur; henüz elde edilmiş sonuç değildir.
 
 ## Deneme kaydı
 
@@ -18,7 +19,7 @@ doldurulacak başlıklardır.
 duvar saati karıştırılmaz. Olay eşleştirme ve yanlış alarm sayma kuralı,
 karşılaştırmadan önce yazılır. Küçük test sonuçları sahaya genellenmez.
 
-## Rapor için toplanacaklar
+## Final raporu için toplanacaklar
 
 - Mimari, kapsam ve çalışan/çalışmayan özellikler.
 - Bölge, olay listesi ve kanıt görüntüsünden seçili ekran görüntüleri.

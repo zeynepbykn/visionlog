@@ -2,8 +2,16 @@
 
 ## Eğitim
 
-Aday: Construction-PPE. İndirme adresi, lisans, sınıf adları, etiket kontrolü,
-veri sürümü ve eğitim ayarları kişi 1 tarafından burada kaydedilecek.
+Construction-PPE olası bir veri kümesi adayıdır; seçildiği veya kullanıldığı
+henüz gösterilmemiştir. Beiza'nın ayrı dalındaki eğitim betiği başka bir
+Roboflow projesine işaret eder. Bu kaynağın baret sınıfları, kullanım koşulları
+ve gerçekten indirildiği/denendiği bu belgede doğrulanmış değildir. Seçim
+netleşince kaynağı, kullanım koşullarını, sınıf adlarını, etiket kontrolünü,
+sürümünü ve eğitim ayarlarını burada kaydedin.
+
+Eğitim betiğinin dalında bir API anahtarı kod içine yazılmıştır. Bu anahtar
+sağlayıcısında iptal edilip yenilenmeli; yeni anahtar kod, belge veya Git
+geçmişine eklenmemelidir.
 
 ## Videolar
 
