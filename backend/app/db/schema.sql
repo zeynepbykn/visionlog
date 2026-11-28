@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS zones (
 CREATE TABLE IF NOT EXISTS analyses (
     id SERIAL PRIMARY KEY,
     video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
-    status TEXT NOT NULL DEFAULT 'pending', -- pending, running, completed, failed
+    status TEXT NOT NULL DEFAULT 'queued'   -- queued, running, completed, failed, cancelled
+        CHECK (status IN ('queued', 'running', 'completed', 'failed', 'cancelled')),
     error_message TEXT,                     -- Analiz hata verirse sebebi buraya yazılır
     started_at TIMESTAMPTZ,
     finished_at TIMESTAMPTZ,
@@ -43,14 +44,25 @@ CREATE TABLE IF NOT EXISTS analyses (
 -- 4. Analiz sırasında tespit edilen ihlal/olay kayıtlarını tutar
 CREATE TABLE IF NOT EXISTS events (
     id SERIAL PRIMARY KEY,
+    organization_id INTEGER,                -- İşletme/kurum kimliği (yetkilendirme fazında organizations tablosuna bağlanacak)
     analysis_id INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
     video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
     -- ON DELETE SET NULL: Bölge silinse bile olay kaydı durur, sadece zone_id boş (NULL) olur
     zone_id INTEGER REFERENCES zones(id) ON DELETE SET NULL,
-    event_type TEXT NOT NULL,               -- İhlal türü (örn. baret_yok, yasakli_bolge)
-    timestamp_sec DOUBLE PRECISION NOT NULL,-- Olayın videoda kaçıncı saniyede olduğu
+    track_id INTEGER,                       -- Olayla ilişkili kişinin takip kimliği (belirsizse NULL)
+    event_type TEXT NOT NULL,               -- İhlal türü (örn. restricted_entry)
+    started_at_s DOUBLE PRECISION NOT NULL, -- Olayın videodaki başlangıç saniyesi
+    ended_at_s DOUBLE PRECISION,            -- Olayın videodaki bitiş saniyesi
+    evidence_timestamp_s DOUBLE PRECISION,  -- Kanıt karesinin videodaki saniyesi
     confidence DOUBLE PRECISION,            -- Modelin güven skoru (0.0 - 1.0)
     evidence_path TEXT,                     -- Olay anının kanıt görseli dosya yolu
     metadata JSONB,                         -- Ek teknik detaylar (kutu koordinatları vb.)
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 5. Yabancı anahtar indeksleri (PostgreSQL dış anahtarlara otomatik indeks oluşturmaz)
+CREATE INDEX IF NOT EXISTS idx_zones_video_id ON zones (video_id);
+CREATE INDEX IF NOT EXISTS idx_analyses_video_id ON analyses (video_id);
+CREATE INDEX IF NOT EXISTS idx_events_analysis_id ON events (analysis_id);
+CREATE INDEX IF NOT EXISTS idx_events_video_id ON events (video_id);
+CREATE INDEX IF NOT EXISTS idx_events_zone_id ON events (zone_id);

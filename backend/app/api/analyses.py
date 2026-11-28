@@ -77,17 +77,18 @@ def list_analysis_events(analysis_id: int):
     """Belirtilen analize ait tüm olayları video zamanına göre sıralı döndürür."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT id FROM analyses WHERE id = %s", (analysis_id,))
+            cur.execute("SELECT icdd FROM analyses WHERE id = %s", (analysis_id,))
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
             cur.execute(
                 """
-                SELECT id, analysis_id, video_id, zone_id, event_type,
-                       timestamp_sec, confidence, evidence_path, metadata, created_at
+                SELECT id, organization_id, analysis_id, video_id, zone_id, track_id,
+                       event_type, started_at_s, ended_at_s, evidence_timestamp_s,
+                       confidence, evidence_path, metadata, created_at
                 FROM events
                 WHERE analysis_id = %s
-                ORDER BY timestamp_sec ASC, id ASC
+                ORDER BY started_at_s ASC, id ASC
                 """,
                 (analysis_id,),
             )
