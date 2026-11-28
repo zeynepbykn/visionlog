@@ -2,11 +2,14 @@
 
 import pytest
 
+from app.rules import geometry
 from app.rules.geometry import (
     bbox_footpoint,
+    build_zone_frame_result,
     count_people_in_polygon,
     person_in_polygon,
     point_in_polygon,
+    prepare_polygon,
 )
 
 
@@ -73,3 +76,64 @@ def test_invalid_box_is_rejected():
 def test_nonfinite_box_coordinate_is_rejected(invalid):
     with pytest.raises(ValueError):
         bbox_footpoint([0.1, 0.1, invalid, 0.8])
+
+
+def test_zone_frame_result_preserves_ids_and_counts_people_on_boundary():
+    frame_data = {
+        "analysis_id": 12,
+        "frame_index": 125,
+        "timestamp_s": 5.0,
+        "tracks": [
+            {"track_id": 4, "bbox_xyxy": [0.4, 0.0, 0.6, 0.3], "helmet_status": "unknown"},
+            {"track_id": 5, "bbox_xyxy": [0.0, 0.1, 0.2, 0.3], "helmet_status": "helmet"},
+            {"track_id": None, "bbox_xyxy": [0.1, 0.1, 0.3, 0.5], "helmet_status": "unknown"},
+        ],
+    }
+
+    result = build_zone_frame_result(frame_data, 7, prepare_polygon(ZONE))
+
+    assert result == {
+        "analysis_id": 12,
+        "frame_index": 125,
+        "timestamp_s": 5.0,
+        "zone_id": 7,
+        "track_states": [
+            {"track_id": 4, "in_zone": True},
+            {"track_id": 5, "in_zone": False},
+            {"track_id": None, "in_zone": True},
+        ],
+        "person_count": 2,
+    }
+
+
+def test_empty_frame_has_no_people():
+    frame_data = {"analysis_id": 12, "frame_index": 126, "timestamp_s": 5.04, "tracks": []}
+
+    result = build_zone_frame_result(frame_data, 7, prepare_polygon(ZONE))
+
+    assert result["track_states"] == []
+    assert result["person_count"] == 0
+    assert result["frame_index"] == 126
+
+
+def test_prepared_polygon_is_reused_without_revalidating_each_frame(monkeypatch):
+    prepared_polygon = prepare_polygon(ZONE)
+
+    def unexpected_validation(_points):
+        raise AssertionError("Bölge her karede yeniden doğrulanmamalı")
+
+    monkeypatch.setattr(geometry, "_polygon", unexpected_validation)
+    for frame_index in (0, 1):
+        frame_data = {
+            "analysis_id": 12,
+            "frame_index": frame_index,
+            "timestamp_s": frame_index / 25,
+            "tracks": [{"track_id": 4, "bbox_xyxy": [0.4, 0.0, 0.6, 0.3]}],
+        }
+        result = build_zone_frame_result(frame_data, 7, prepared_polygon)
+        assert result["person_count"] == 1
+
+
+def test_prepare_polygon_rejects_invalid_zone():
+    with pytest.raises(ValueError):
+        prepare_polygon([(0, 0), (1, 0)])

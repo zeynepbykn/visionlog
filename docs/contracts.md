@@ -64,11 +64,23 @@ olur. Takip kaybı kişinin kesin çıktığı veya ihlalin bittiği anlamına g
 }
 ```
 
-Zeynep'in dalındaki `person_in_polygon(bbox_xyxy, points)` işlevi her kişi için
-`in_zone` sonucunu, `count_people_in_polygon` işlevi anlık sayıyı hesaplar.
-Bu işlevler ve örnek kare zarfı henüz `main`de birleştirilmemiştir; Kübra,
-Zeynep ve Fuat aynı biçimi kullanarak bağlayacaktır. `person_count` o karede
-bölge içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
+Zeynep'in dalındaki `person_in_polygon(bbox_xyxy, points)` tek kişinin `in_zone`
+sonucunu, `count_people_in_polygon` ise anlık sayıyı hesaplar. Video analizinde
+`prepare_polygon(points)` bölgeyi analiz başında bir kez doğrular;
+`build_zone_frame_result(frame_data, zone_id, prepared_polygon)` aynı hazırlanmış
+bölgeyi her karede kullanarak yukarıdaki `track_states` ve `person_count` sonucunu
+üretir. `frame_data` bu belgedeki hedef kare biçiminde olmalıdır: Kübra'nın mevcut
+`frame_number`/`bbox` alanları bu işlevin içinde otomatik dönüştürülmez.
+Kimliği `null` olan kişi anlık sayıya katılır, kimliği `null` olarak korunur.
+
+```python
+prepared_polygon = prepare_polygon(points)  # Analiz başında bir kez.
+result = build_zone_frame_result(frame_data, zone_id, prepared_polygon)  # Her karede.
+```
+
+Bu işlevler Zeynep'in dalındadır; Kübra'nın takip koduna, Fuat'ın olay motoruna
+ve Sude'nin analiz işine henüz bağlanmamıştır. `person_count` o karede bölge
+içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
 
 ## Olay motoru → kayıt: hedef olay verisi
 
@@ -127,7 +139,7 @@ hata davranışları uygulanıp belgelenmelidir.
 | Yer / sorumlu | Mevcut durum | Gerekli uyum |
 | --- | --- | --- |
 | `main` takip kodu / Kübra | `process_video_frame` `(detections, frame)` döndürüyor; sözlüklerde `frame_number`, `timestamp_seconds`, `bbox`, `has_helmet` var; kimlik yoksa `-1`; takip algoritması çağrıda açık seçilmiyor | Kare zarfında `frame_index`, `timestamp_s`, `bbox_xyxy`, üç değerli `helmet_status` ve kimlik yoksa `null` kullanımı; ByteTrack seçimini doğrulama; gerekirse açık dönüştürücü |
-| Bölge işlevleri / Zeynep | Geometri, kişi sayımı ve yerel Vue önizlemesi kendi dalında çalışır; `main`de yoktur | Takip verisini `track_states` çıktısına bağlamak; video yükleme ve bölge kaydetme API'sini Sude ile bağlamak |
+| Bölge işlevleri / Zeynep | Geometri, kişi sayımı, hazırlanmış bölgeyle sözleşme biçiminde kare sonucu ve yerel Vue önizlemesi kendi dalındadır; `main`de yoktur | Kübra'nın takip çıktısını hedef kare biçimine dönüştürüp kare sonucu işlevine bağlamak; sonucu Fuat'a vermek; video yükleme ve bölge kaydetme API'sini Sude ile bağlamak |
 | Olay kuralları / Fuat | Ortak `track_states` girdisi ve olay çıktısı henüz birleşmedi | Ardışık kareleri değerlendirip tekrar etmeyen `restricted_entry` olayı üretmek |
 | API dalı / Sude | Video, bölge, analiz ve olay rotalarının ilk kodu ayrı daldadır; analiz başlatma `queued` kaydı açar | Arka plan işini çalıştırmak; iptal ve önizleme üretimini tamamlamak; `pending`/`queued` durum adlarını eşitlemek |
 | API veri ve erişim / Sude | Olay tablosunda işletme/kişi kimliği ve başlangıç/bitiş alanları ayrı sütunlar olarak yok; video yanıtı sunucu dosya yolunu içeriyor, `/storage` doğrudan sunuluyor | Olay veri alanlarını Fuat'la eşlemek; istemciden dosya yolunu saklamak; gerçek görüntü öncesi yetki kontrolü ve güvenli dosya erişimini sağlamak |

@@ -9,6 +9,7 @@ from numbers import Real
 from typing import Sequence  # Liste ve demet gibi sıralı değerlerin türü.
 
 Point = tuple[float, float]  # Bir nokta: (x, y).
+PreparedPolygon = tuple[Point, ...]  # Analiz boyunca yeniden kullanılacak köşeler.
 EPSILON = 1e-12  # Ondalık hesaplarda sıfıra çok yakın değerleri ayırır.
 
 
@@ -69,6 +70,12 @@ def _polygon(points: Sequence[Sequence[float]]) -> list[Point]:
 
     return vertices
 
+
+def prepare_polygon(points: Sequence[Sequence[float]]) -> PreparedPolygon:
+    """Bölgeyi bir kez doğrular ve kareler boyunca kullanılacak köşeleri döndürür."""
+    return tuple(_polygon(points))
+
+
 # Hem kenar kesişiminde hem de noktanın sınırda olup olmadığında kullanılır.
 def _orientation(p: Point, q: Point, r: Point) -> float:
     """r noktasının p-q doğrusuna göre hangi tarafta olduğunu hesaplar."""
@@ -126,10 +133,9 @@ def bbox_footpoint(bbox_xyxy: Sequence[float]) -> Point:
     return middle_x, bottom
 
 
-def point_in_polygon(point: Sequence[float], points: Sequence[Sequence[float]]) -> bool:
-    """Noktanın çokgen içinde olup olmadığını denetler; sınır içeride sayılır."""
-    x, y = _point(point, "kişi noktası")
-    vertices = _polygon(points)
+def _point_in_prepared_polygon(point: Point, vertices: PreparedPolygon) -> bool:
+    """Önceden doğrulanmış köşelerde noktanın yerini hesaplar."""
+    x, y = point
     inside = False
 
     for index in range(len(vertices)):
@@ -154,6 +160,12 @@ def point_in_polygon(point: Sequence[float], points: Sequence[Sequence[float]]) 
     return inside
 
 
+def point_in_polygon(point: Sequence[float], points: Sequence[Sequence[float]]) -> bool:
+    """Noktanın çokgen içinde olup olmadığını denetler; sınır içeride sayılır."""
+    x, y = _point(point, "kişi noktası")
+    return _point_in_prepared_polygon((x, y), prepare_polygon(points))
+
+
 def person_in_polygon(bbox_xyxy: Sequence[float], points: Sequence[Sequence[float]]) -> bool:
     """Kişi kutusunun alt orta noktasının bölgede olup olmadığını denetler."""
     footpoint = bbox_footpoint(bbox_xyxy)
@@ -164,8 +176,37 @@ def count_people_in_polygon(
     boxes_xyxy: Sequence[Sequence[float]], points: Sequence[Sequence[float]]
 ) -> int:
     """Alt orta noktası bölgede olan kişi kutularının sayısını döndürür."""
+    prepared_polygon = prepare_polygon(points)
     count = 0
     for box_xyxy in boxes_xyxy:
-        if person_in_polygon(box_xyxy, points):
+        if _point_in_prepared_polygon(bbox_footpoint(box_xyxy), prepared_polygon):
             count += 1
     return count
+
+
+def build_zone_frame_result(
+    frame_data: dict, zone_id: int, prepared_polygon: PreparedPolygon
+) -> dict:
+    """Bir karedeki kişilerin bölge durumunu ortak sözleşme biçiminde döndürür.
+
+    prepared_polygon, analiz başlamadan önce prepare_polygon ile oluşturulur.
+    frame_data, contracts.md içindeki ortak kare verisi biçiminde olmalıdır.
+    """
+    track_states = []
+    person_count = 0
+
+    for track in frame_data["tracks"]:
+        footpoint = bbox_footpoint(track["bbox_xyxy"])
+        in_zone = _point_in_prepared_polygon(footpoint, prepared_polygon)
+        track_states.append({"track_id": track["track_id"], "in_zone": in_zone})
+        if in_zone:
+            person_count += 1
+
+    return {
+        "analysis_id": frame_data["analysis_id"],
+        "frame_index": frame_data["frame_index"],
+        "timestamp_s": frame_data["timestamp_s"],
+        "zone_id": zone_id,
+        "track_states": track_states,
+        "person_count": person_count,
+    }
