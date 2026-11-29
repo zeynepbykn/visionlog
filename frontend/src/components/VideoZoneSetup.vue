@@ -1,16 +1,24 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
+import { createZone, uploadVideo } from '../services/api.js'
 
 const emit = defineEmits(['video-selected', 'zone-updated'])
 
 const videoUrl = ref('')
 const videoName = ref('')
 const videoReady = ref(false)
+const selectedFile = ref(null)
+const uploadedVideoId = ref(null)
+const savedZoneId = ref(null)
+const uploading = ref(false)
+const saving = ref(false)
+const zoneName = ref('')
 const points = ref([])
 const message = ref('Önizleme için bir MP4 dosyası seçin.')
 
 function updatePoints(nextPoints) {
   points.value = nextPoints
+  savedZoneId.value = null
   emit('zone-updated', nextPoints)
 }
 
@@ -28,14 +36,61 @@ function selectVideo(event) {
   videoUrl.value = URL.createObjectURL(file)
   videoName.value = file.name
   videoReady.value = false
+  selectedFile.value = file
+  uploadedVideoId.value = null
+  savedZoneId.value = null
+  zoneName.value = ''
   updatePoints([])
   message.value = 'Video hazırlanıyor. Görüntü açılınca bölgenin köşelerine tıklayın.'
   emit('video-selected', file)
   event.target.value = ''
 }
 
+async function uploadSelectedVideo() {
+  if (!selectedFile.value || uploading.value) return
+
+  uploading.value = true
+  message.value = 'Video sunucuya yükleniyor.'
+  try {
+    const video = await uploadVideo(selectedFile.value)
+    if (!Number.isInteger(video?.id)) throw new Error('Sunucu video kimliği döndürmedi.')
+    uploadedVideoId.value = video.id
+    message.value = `Video sunucuya yüklendi (kimlik: ${video.id}). Bölgeyi kaydedebilirsiniz.`
+  } catch (error) {
+    message.value = `Video yüklenemedi: ${error.message}`
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function saveZone() {
+  const name = zoneName.value.trim()
+  if (uploadedVideoId.value === null || saving.value) return
+  if (!name) {
+    message.value = 'Bölgeye bir ad verin.'
+    return
+  }
+  if (new Set(points.value.map(([x, y]) => `${x},${y}`)).size < 3) {
+    message.value = 'Bölge için en az üç farklı köşe seçin.'
+    return
+  }
+
+  saving.value = true
+  message.value = 'Bölge sunucuya kaydediliyor.'
+  try {
+    const zone = await createZone(uploadedVideoId.value, name, points.value)
+    if (!Number.isInteger(zone?.id)) throw new Error('Sunucu bölge kimliği döndürmedi.')
+    savedZoneId.value = zone.id
+    message.value = `Bölge kaydedildi (kimlik: ${zone.id}).`
+  } catch (error) {
+    message.value = `Bölge kaydedilemedi: ${error.message}`
+  } finally {
+    saving.value = false
+  }
+}
+
 function addPoint(event) {
-  if (!videoReady.value) return
+  if (!videoReady.value || saving.value) return
 
   const bounds = event.currentTarget.getBoundingClientRect()
   if (!bounds.width || !bounds.height) return
@@ -70,10 +125,14 @@ onBeforeUnmount(() => {
 <template>
   <section aria-labelledby="zone-title">
     <h2 id="zone-title">Video seç ve bölge çiz</h2>
-    <p>Bu ekranda dosya yalnızca yerel olarak önizlenir; henüz sunucuya yüklenmez.</p>
+    <p>Video seçildiğinde önce yerel olarak önizlenir. Sunucuya yüklemek için ayrıca düğmeye basın.</p>
 
     <label for="video-file">MP4 video</label>
-    <input id="video-file" type="file" accept=".mp4,video/mp4" @change="selectVideo" />
+    <input id="video-file" type="file" accept=".mp4,video/mp4" :disabled="uploading || saving" @change="selectVideo" />
+    <button type="button" :disabled="!selectedFile || uploadedVideoId !== null || uploading || saving" @click="uploadSelectedVideo">
+      {{ uploading ? 'Yükleniyor…' : 'Videoyu yükle' }}
+    </button>
+    <p v-if="uploadedVideoId !== null">Sunucudaki video kimliği: {{ uploadedVideoId }}</p>
 
     <div v-if="videoUrl" class="preview">
       <p>{{ videoName }}</p>
@@ -113,9 +172,15 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <button type="button" :disabled="points.length === 0" @click="clearPoints">
+    <button type="button" :disabled="points.length === 0 || saving" @click="clearPoints">
       Bölgeyi temizle
     </button>
+    <label for="zone-name">Bölge adı</label>
+    <input id="zone-name" v-model="zoneName" type="text" :disabled="saving" @input="savedZoneId = null" />
+    <button type="button" :disabled="uploadedVideoId === null || points.length < 3 || saving || uploading" @click="saveZone">
+      {{ saving ? 'Kaydediliyor…' : 'Bölgeyi kaydet' }}
+    </button>
+    <p v-if="savedZoneId !== null">Sunucudaki bölge kimliği: {{ savedZoneId }}</p>
     <p role="status">{{ message }}</p>
     <p v-if="points.length">Köşeler: {{ JSON.stringify(points) }}</p>
   </section>
