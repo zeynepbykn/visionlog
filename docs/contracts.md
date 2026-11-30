@@ -123,10 +123,11 @@ senaryolarının uygulanmış API listesi değildir.
 
 Zeynep'in dalındaki Vue bileşeni `VideoZoneSetup.vue`, `video-selected` olayında
 seçilen tarayıcı `File` nesnesini; `zone-updated` olayında normalize `points`
-dizisini üst bileşene iletir. Bunlar sunucuya yükleme veya veritabanına kayıt değildir.
-Sude ile Zeynep API bağlantısını eklediğinde `File` nesnesi `POST /api/videos`
-isteğindeki `file` alanına, bölge adı ve `points` ise ilgili video kimliğiyle
-`POST /api/videos/{video_id}/zones` isteğine gönderilir.
+dizisini üst bileşene iletir. Bileşenin ayrı düğmeleri seçilen `File` nesnesini
+`POST /api/videos` isteğindeki `file` alanına, bölge adı ve `points` dizisini ise
+yükleme yanıtındaki video kimliğiyle `POST /api/videos/{video_id}/zones` isteğine
+gönderir. İstek kodu Zeynep'in dalındadır; Sude'nin API'si ayrı dalda olduğu için
+gerçek veritabanıyla uçtan uca yükleme ve kayıt henüz doğrulanmamıştır.
 
 İş durumları: `queued` / `running` / `completed` / `failed` / `cancelled`.
 Başlatma isteği işi oluşturup döner; HTTP isteği içinde tüm video işlenmez.
@@ -139,7 +140,7 @@ hata davranışları uygulanıp belgelenmelidir.
 | Yer / sorumlu | Mevcut durum | Gerekli uyum |
 | --- | --- | --- |
 | `main` takip kodu / Kübra | `process_video_frame` `(detections, frame)` döndürüyor; sözlüklerde `frame_number`, `timestamp_seconds`, `bbox`, `has_helmet` var; kimlik yoksa `-1`; takip algoritması çağrıda açık seçilmiyor | Kare zarfında `frame_index`, `timestamp_s`, `bbox_xyxy`, üç değerli `helmet_status` ve kimlik yoksa `null` kullanımı; ByteTrack seçimini doğrulama; gerekirse açık dönüştürücü |
-| Bölge işlevleri / Zeynep | Geometri, kişi sayımı, hazırlanmış bölgeyle sözleşme biçiminde kare sonucu ve yerel Vue önizlemesi kendi dalındadır; `main`de yoktur | Kübra'nın takip çıktısını hedef kare biçimine dönüştürüp kare sonucu işlevine bağlamak; sonucu Fuat'a vermek; video yükleme ve bölge kaydetme API'sini Sude ile bağlamak |
+| Bölge işlevleri / Zeynep | Geometri, kişi sayımı, hazırlanmış bölgeyle sözleşme biçiminde kare sonucu ve Vue önizleme/yükleme/bölge kaydetme istekleri kendi dalındadır; `main`de yoktur | Kübra'nın sözleşme biçimindeki takip çıktısını gerçek kare akışında bölge hesabına bağlamak; sonucu Fuat'a vermek; yükleme ve bölge kayıt isteklerini Sude'nin API'siyle uçtan uca doğrulamak |
 | Olay kuralları / Fuat | Ortak `track_states` girdisi ve olay çıktısı henüz birleşmedi | Ardışık kareleri değerlendirip tekrar etmeyen `restricted_entry` olayı üretmek |
 | API dalı / Sude | Video, bölge, analiz ve olay rotalarının ilk kodu ayrı daldadır; analiz başlatma `queued` kaydı açar | Arka plan işini çalıştırmak; iptal ve önizleme üretimini tamamlamak; `pending`/`queued` durum adlarını eşitlemek |
 | API veri ve erişim / Sude | Olay tablosunda işletme/kişi kimliği ve başlangıç/bitiş alanları ayrı sütunlar olarak yok; video yanıtı sunucu dosya yolunu içeriyor, `/storage` doğrudan sunuluyor | Olay veri alanlarını Fuat'la eşlemek; istemciden dosya yolunu saklamak; gerçek görüntü öncesi yetki kontrolü ve güvenli dosya erişimini sağlamak |

@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
 import { createZone, uploadVideo } from '../services/api.js'
+import { polygonValidationError } from '../utils/polygon.js'
 
 const emit = defineEmits(['video-selected', 'zone-updated'])
 
@@ -65,13 +66,14 @@ async function uploadSelectedVideo() {
 
 async function saveZone() {
   const name = zoneName.value.trim()
-  if (uploadedVideoId.value === null || saving.value) return
+  if (uploadedVideoId.value === null || savedZoneId.value !== null || saving.value) return
   if (!name) {
     message.value = 'Bölgeye bir ad verin.'
     return
   }
-  if (new Set(points.value.map(([x, y]) => `${x},${y}`)).size < 3) {
-    message.value = 'Bölge için en az üç farklı köşe seçin.'
+  const polygonError = polygonValidationError(points.value)
+  if (polygonError) {
+    message.value = polygonError
     return
   }
 
@@ -177,7 +179,7 @@ onBeforeUnmount(() => {
     </button>
     <label for="zone-name">Bölge adı</label>
     <input id="zone-name" v-model="zoneName" type="text" :disabled="saving" @input="savedZoneId = null" />
-    <button type="button" :disabled="uploadedVideoId === null || points.length < 3 || saving || uploading" @click="saveZone">
+    <button type="button" :disabled="uploadedVideoId === null || savedZoneId !== null || points.length < 3 || saving || uploading" @click="saveZone">
       {{ saving ? 'Kaydediliyor…' : 'Bölgeyi kaydet' }}
     </button>
     <p v-if="savedZoneId !== null">Sunucudaki bölge kimliği: {{ savedZoneId }}</p>

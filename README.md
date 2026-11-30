@@ -2,7 +2,7 @@
 
 Bölge Tabanlı İş Güvenliği Olay Tespit ve İnceleme Platformu.
 
-## Kapsam ve mevcut durum (27 Kasım 2026)
+## Kapsam ve mevcut durum (30 Kasım 2026)
 
 Ders prototipi, kullanımına izin verilen MP4 kayıtlarını yerel ortamda analiz etmek
 için geliştirilmektedir. Planlanan ilk olay zinciri; kişi tespiti ve takibi, tanımlı
@@ -12,11 +12,13 @@ kurulumu ve canlı IP kamera bağlantısı bu dönem prototipinin tamamlanmış 
 değildir; fabrika kayıtlarıyla olası pilot, gerekli izinler sağlanırsa ayrıca yapılır.
 
 `main` dalında `/health` API'si ve kişi tespiti/takibi için ilk kod bulunur.
-Bölge geometrisi, kişi sayımı, testler ve **yerel** MP4 önizleme/bölge çizimi
+Bölge geometrisi, kişi sayımı, testler ve yerel MP4 önizleme/bölge çizimi
 Zeynep'in `feat/zeynep-zone-geometry` dalındadır; henüz `main`e alınmamıştır.
-Bu ekranda video sunucuya yüklenmez. Sude'nin API/PostgreSQL çalışması da ayrı
-bir daldadır. Olay oluşturma ve web ekranına kayıt zinciri, baret modeli
-eğitimi ve kullanıcı yetkilendirmesi doğrulanmış uçtan uca işlevler değildir.
+Bu dalın arayüzünde video yükleme ve bölge kaydetme API istekleri de bulunur;
+Sude'nin API/PostgreSQL çalışması ayrı dalda olduğu için bu isteklerin gerçek
+veritabanıyla uçtan uca çalıştığı henüz doğrulanmamıştır. Olay oluşturma ve web
+ekranına kayıt zinciri, baret modeli eğitimi ve kullanıcı yetkilendirmesi
+doğrulanmış uçtan uca işlevler değildir.
 [Ortak veri sözleşmesindeki](docs/contracts.md) alan adları ve açık
 entegrasyon işleri kod yazmadan önce okunmalıdır.
 
