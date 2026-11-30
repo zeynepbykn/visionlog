@@ -1,0 +1,49 @@
+"""Kişi takibi, bölge hesabı ve olay kuralını tek kare akışında birleştirir."""
+
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any
+
+from app.rules.event_engine import EventEngine
+from app.rules.geometry import build_zone_frame_result, prepare_polygon
+
+
+def process_video_zones(
+    tracker: Any,
+    *,
+    video_path: str,
+    analysis_id: int,
+    organization_id: int,
+    video_id: int,
+    zones: Iterable[Mapping[str, Any]],
+    on_event: Callable[[dict[str, Any], Any], None],
+) -> None:
+    """Her kareyi bütün bölgelerde değerlendirip değişen olayları iletir.
+
+    ``on_event`` olayın başlangıcında ve kapanışında çağrılır. Olay sözlüğü
+    kopyalanır; EventEngine'in sonraki karedeki güncellemesi önceki bildirimi
+    değiştirmez. Ham kare yalnızca sunucu içindeki kanıt üretimi için iletilir.
+    """
+    prepared_zones = [
+        (int(zone["id"]), prepare_polygon(zone["points"])) for zone in zones
+    ]
+    if not prepared_zones:
+        raise ValueError("Analiz için en az bir bölge gereklidir")
+
+    engine = EventEngine(
+        analysis_id=analysis_id,
+        organization_id=organization_id,
+        video_id=video_id,
+    )
+
+    def process_frame(frame_data: dict[str, Any], raw_frame: Any) -> None:
+        for zone_id, polygon in prepared_zones:
+            zone_result = build_zone_frame_result(frame_data, zone_id, polygon)
+            for event in engine.process_frame(zone_result):
+                on_event(dict(event), raw_frame)
+
+    tracker.analyze_video(
+        video_path=video_path,
+        analysis_id=analysis_id,
+        on_frame_processed=process_frame,
+        collect_frames=False,
+    )

@@ -48,6 +48,16 @@ Kübra'nın sözleşme biçimindeki kare çıktısı PR #5 ile `integration/firs
 dalına alındı. Bu çıktıyı bölge hesabına, ardından Fuat'ın olay motoruna bağlamak
 ortak entegrasyon işidir. Bu işler tamamlanmış olarak işaretlenmez.
 
+## İlk akışın entegrasyon durumu
+
+Kübra, Zeynep, Fuat ve Sude dalları `integration/first-flow` dalında birleşti.
+`feat/first-flow-wiring` dalındaki ayrı bağlantı, takip karelerinden bölge hesabı
+ve `restricted_entry` olay bildirimlerini üretir; 30 backend davranış testi
+(geometri, olay motoru ve yeni bağlantı) ile doğrulanır. Bu bağlantı henüz
+analiz işini çalıştıran worker'a, veritabanı olay kaydına veya kanıt dosyasına
+bağlı değildir. Frontend de analiz başlatma ve olay ekranlarını birleştirmemiştir.
+Bu eksikler ve gerçek MP4 ile uçtan uca deneme tamamlanmadan `main`e alınmaz.
+
 ## Ders kilometre taşları
 
 | Teslim | Planlanan zaman |
