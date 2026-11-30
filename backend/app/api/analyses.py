@@ -1,0 +1,119 @@
+"""Analiz başlatma, durum sorgulama, olay listeleme ve kanıt sunumu endpoint'leri."""
+
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+from psycopg.rows import dict_row
+
+from app.db.database import get_connection
+from app.schemas.analysis import AnalysisCreate, AnalysisResponse, EventResponse
+
+router = APIRouter(prefix="/api", tags=["analyses"])
+
+
+@router.post("/analyses", response_model=AnalysisResponse, status_code=201)
+def create_analysis(payload: AnalysisCreate):
+    """Belirtilen video için 'queued' durumunda yeni analiz işi açar."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            # 1. Video veritabanında gerçekten var mı kontrol et
+            cur.execute("SELECT id FROM videos WHERE id = %s", (payload.video_id,))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Video bulunamadı.")
+
+            # 2. Tek aktif analiz kuralı: Sırada veya çalışan başka analiz varsa 409 dön
+            cur.execute(
+                """
+                SELECT id FROM analyses
+                WHERE status IN ('queued', 'running')
+                LIMIT 1
+                """
+            )
+            if cur.fetchone() is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Şu an aktif (queued/running) bir analiz zaten mevcut.",
+                )
+
+            # 3. Yeni analiz kaydını 'queued' durumuyla oluştur
+            cur.execute(
+                """
+                INSERT INTO analyses (video_id, status)
+                VALUES (%s, 'queued')
+                RETURNING id, video_id, status, error_message, started_at, finished_at, created_at
+                """,
+                (payload.video_id,),
+            )
+            analysis = cur.fetchone()
+        conn.commit()
+
+    return analysis
+
+
+@router.get("/analyses/{analysis_id}", response_model=AnalysisResponse)
+def get_analysis(analysis_id: int):
+    """Tek bir analiz işinin güncel durumunu döndürür."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT id, video_id, status, error_message, started_at, finished_at, created_at
+                FROM analyses
+                WHERE id = %s
+                """,
+                (analysis_id,),
+            )
+            analysis = cur.fetchone()
+
+    if analysis is None:
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
+
+    return analysis
+
+
+@router.get("/analyses/{analysis_id}/events", response_model=list[EventResponse])
+def list_analysis_events(analysis_id: int):
+    """Belirtilen analize ait tüm olayları video zamanına göre sıralı döndürür."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT id FROM analyses WHERE id = %s", (analysis_id,))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
+
+            cur.execute(
+                """
+                SELECT id, organization_id, analysis_id, video_id, zone_id, track_id,
+                       event_type, started_at_s, ended_at_s, evidence_timestamp_s,
+                       confidence, metadata, created_at
+                FROM events
+                WHERE analysis_id = %s
+                ORDER BY started_at_s ASC, id ASC
+                """,
+                (analysis_id,),
+            )
+            return cur.fetchall()
+
+
+@router.get("/events/{event_id}/evidence", tags=["events"])
+def get_event_evidence(event_id: int):
+    """Belirtilen olayın kanıt görselini (evidence_path) dosya olarak döndürür."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                "SELECT evidence_path FROM events WHERE id = %s",
+                (event_id,),
+            )
+            event = cur.fetchone()
+
+    if event is None:
+        raise HTTPException(status_code=404, detail="Olay bulunamadı.")
+
+    if not event["evidence_path"]:
+        raise HTTPException(status_code=404, detail="Bu olay için kanıt dosyası yok.")
+
+    evidence_file = Path(event["evidence_path"])
+    if not evidence_file.exists():
+        raise HTTPException(status_code=404, detail="Kanıt dosyası diskte bulunamadı.")
+
+    return FileResponse(path=evidence_file)

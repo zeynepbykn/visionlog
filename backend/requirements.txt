@@ -1,5 +1,8 @@
 # Web/API; model eğitimini herkese zorunlu kurmamak için ayrı liste kullanılır.
+#goruntu ısleme ıcın kullanaılan koca dosyalar yer isgal etmsin diye
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
 python-multipart>=0.0.18,<1
 psycopg[binary]>=3.2,<4
+python-dotenv>=1.0,<2 
+#surum kısıtlamaları entegrasyonu korur
