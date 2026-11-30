@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { checkHealth } from './services/api.js'
+import VideoZoneSetup from './components/VideoZoneSetup.vue'
 
 const status = ref('Henüz kontrol edilmedi.')
 const checking = ref(false)
@@ -21,10 +22,11 @@ async function checkBackend() {
 <template>
   <main>
     <h1>VisionLog</h1>
-    <p>Başlangıç iskeleti — video analizi henüz geliştirilmedi.</p>
+    <p>Yerel video önizleme ve bölge çizimi hazırlanıyor; analiz henüz bağlı değil.</p>
     <button type="button" :disabled="checking" @click="checkBackend">
       {{ checking ? 'Kontrol ediliyor…' : 'Backend bağlantısını kontrol et' }}
     </button>
     <p role="status">{{ status }}</p>
+    <VideoZoneSetup />
   </main>
 </template>

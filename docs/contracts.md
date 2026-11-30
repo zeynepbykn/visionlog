@@ -64,14 +64,26 @@ olur. Takip kaybı kişinin kesin çıktığı veya ihlalin bittiği anlamına g
 }
 ```
 
-Zeynep'in dalındaki `person_in_polygon(bbox_xyxy, points)` işlevi her kişi için
-`in_zone` sonucunu, `count_people_in_polygon` işlevi anlık sayıyı hesaplar.
-Bu işlevler ve örnek kare zarfı henüz `main`de birleştirilmemiştir; Kübra,
-Zeynep ve Fuat aynı biçimi kullanarak bağlayacaktır. `person_count` o karede
-bölge içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
+Zeynep'in dalındaki `person_in_polygon(bbox_xyxy, points)` tek kişinin `in_zone`
+sonucunu, `count_people_in_polygon` ise anlık sayıyı hesaplar. Video analizinde
+`prepare_polygon(points)` bölgeyi analiz başında bir kez doğrular;
+`build_zone_frame_result(frame_data, zone_id, prepared_polygon)` aynı hazırlanmış
+bölgeyi her karede kullanarak yukarıdaki `track_states` ve `person_count` sonucunu
+üretir. `frame_data` bu belgedeki kare biçiminde olmalıdır. Kübra'nın
+`integration/first-flow` dalındaki `process_video_frame` çıktısı bu alan adlarını
+kullanır; iki işlev gerçek kare akışında henüz birbirine bağlanmamıştır.
+Kimliği `null` olan kişi anlık sayıya katılır, kimliği `null` olarak korunur.
+
+```python
+prepared_polygon = prepare_polygon(points)  # Analiz başında bir kez.
+result = build_zone_frame_result(frame_data, zone_id, prepared_polygon)  # Her karede.
+```
+
+Bu işlevler Zeynep'in dalındadır; Fuat'ın olay motoruna ve Sude'nin analiz işine
+henüz bağlanmamıştır. `person_count` o karede bölge içinde veya sınırında olan
+kutuların sayısıdır; zamansal olay kararı değildir.
 
 ## Olay motoru → kayıt: hedef olay verisi
-
 İlk olay türü `restricted_entry` olur. Hedef olay verisinde `analysis_id`,
 `organization_id`, `video_id`, `zone_id`, `track_id`, `event_type`,
 `started_at_s`, `ended_at_s` (devam ediyorsa `null`), `evidence_timestamp_s`
@@ -111,10 +123,11 @@ senaryolarının uygulanmış API listesi değildir.
 
 Zeynep'in dalındaki Vue bileşeni `VideoZoneSetup.vue`, `video-selected` olayında
 seçilen tarayıcı `File` nesnesini; `zone-updated` olayında normalize `points`
-dizisini üst bileşene iletir. Bunlar sunucuya yükleme veya veritabanına kayıt değildir.
-Sude ile Zeynep API bağlantısını eklediğinde `File` nesnesi `POST /api/videos`
-isteğindeki `file` alanına, bölge adı ve `points` ise ilgili video kimliğiyle
-`POST /api/videos/{video_id}/zones` isteğine gönderilir.
+dizisini üst bileşene iletir. Bileşenin ayrı düğmeleri seçilen `File` nesnesini
+`POST /api/videos` isteğindeki `file` alanına, bölge adı ve `points` dizisini ise
+yükleme yanıtındaki video kimliğiyle `POST /api/videos/{video_id}/zones` isteğine
+gönderir. İstek kodu Zeynep'in dalındadır; Sude'nin API'si ayrı dalda olduğu için
+gerçek veritabanıyla uçtan uca yükleme ve kayıt henüz doğrulanmamıştır.
 
 İş durumları: `queued` / `running` / `completed` / `failed` / `cancelled`.
 Başlatma isteği işi oluşturup döner; HTTP isteği içinde tüm video işlenmez.
@@ -122,15 +135,15 @@ Frontend başlangıçta durum sorgulaması kullanır; WebSocket zorunlu değildi
 Dosya türü/boyutu, geçersiz bölge, bulunmayan kimlik ve yetkisiz erişim için
 hata davranışları uygulanıp belgelenmelidir.
 
-## Mevcut kod ile hedef sözleşme arasındaki açık işler (27 Kasım 2026)
+## Mevcut kod ile hedef sözleşme arasındaki açık işler (30 Kasım 2026)
 
 | Yer / sorumlu | Mevcut durum | Gerekli uyum |
 | --- | --- | --- |
-| `main` takip kodu / Kübra | `process_video_frame` `(detections, frame)` döndürüyor; sözlüklerde `frame_number`, `timestamp_seconds`, `bbox`, `has_helmet` var; kimlik yoksa `-1`; takip algoritması çağrıda açık seçilmiyor | Kare zarfında `frame_index`, `timestamp_s`, `bbox_xyxy`, üç değerli `helmet_status` ve kimlik yoksa `null` kullanımı; ByteTrack seçimini doğrulama; gerekirse açık dönüştürücü |
-| Bölge işlevleri / Zeynep | Geometri, kişi sayımı ve yerel Vue önizlemesi kendi dalında çalışır; `main`de yoktur | Takip verisini `track_states` çıktısına bağlamak; video yükleme ve bölge kaydetme API'sini Sude ile bağlamak |
+| Takip kodu / Kübra | `integration/first-flow` dalında `process_video_frame` sözleşme alanlarıyla kare zarfı üretiyor; ByteTrack seçimi açık, kararlı kimlik yoksa `null` kullanılıyor | `analyze_video` geri çağrısını gerçek analiz işinde Zeynep'in bölge hesabına bağlamak ve örnek MP4 ile doğrulamak |
+| Bölge işlevleri / Zeynep | Geometri, kişi sayımı, hazırlanmış bölgeyle sözleşme biçiminde kare sonucu ve Vue önizleme/yükleme/bölge kaydetme istekleri kendi dalındadır; `main`de yoktur | Kübra'nın sözleşme biçimindeki takip çıktısını gerçek kare akışında bölge hesabına bağlamak; sonucu Fuat'a vermek; yükleme ve bölge kayıt isteklerini Sude'nin API'siyle uçtan uca doğrulamak |
 | Olay kuralları / Fuat | Ortak `track_states` girdisi ve olay çıktısı henüz birleşmedi | Ardışık kareleri değerlendirip tekrar etmeyen `restricted_entry` olayı üretmek |
 | API dalı / Sude | Video, bölge, analiz ve olay rotalarının ilk kodu ayrı daldadır; analiz başlatma `queued` kaydı açar | Arka plan işini çalıştırmak; iptal ve önizleme üretimini tamamlamak; `pending`/`queued` durum adlarını eşitlemek |
-| API veri ve erişim / Sude | Olay tablosunda işletme/kişi kimliği ve başlangıç/bitiş alanları ayrı sütunlar olarak yok; video yanıtı sunucu dosya yolunu içeriyor, `/storage` doğrudan sunuluyor | Olay veri alanlarını Fuat'la eşlemek; istemciden dosya yolunu saklamak; gerçek görüntü öncesi yetki kontrolü ve güvenli dosya erişimini sağlamak |
+| API veri ve erişim / Sude | Ayrı dalında olay sütunları güncellendi, yanıt şemalarından yerel dosya yolları ve `/storage` sunumu çıkarıldı; bu dal henüz entegrasyonda değil | Olay kaydını Fuat'ın çıktısıyla eşlemek; yetki kontrolü ve güvenli görüntü erişimini gerçek veriler öncesinde tamamlamak |
 | Eğitim verisi / Beiza | Eğitim betiğinin veri sınıfları ve model çıktısı ortak `helmet_status` biçimiyle doğrulanmadı | Baret modelinin sınıflarını, kullanım koşullarını ve `unknown` davranışını belgelemek |
 
 Bir dalın varlığı, ilgili işlevin `main` içinde veya uçtan uca çalıştığı anlamına
