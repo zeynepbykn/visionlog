@@ -1,35 +1,54 @@
 # Eğitim ve değerlendirme
 
 ## Baret Tespiti Eğitim Betiği (`backend/scripts/train.py`)
+Bu dizin, VisionLog projesi kapsamında baret (`helmet`) ve kişi (`person`) tespiti için YOLOv8n modelinin eğitim ve doğrulama kurulumunu içerir.
 
-* **Çalıştırma Komutu:**
-  ```bash
-  python backend/scripts/train.py
-  ```
-  *(Çalıştırmadan önce `backend/.env` dosyasında veya yerel ortam değişkenlerinde `ROBOFLOW_API_KEY` tanımlı olmalıdır.)*
-* **Veri Kaynağı:** Roboflow Universe `beyondcooding-dinyf/person2-2zzci` (`v1`), YOLOv8 formatı (ayrıntılar ve kullanım koşulları `docs/data.md` içinde doğrulandı).
-* **Sınıflar:**
-  * `0`: `helmet`
-  * `1`: `person`
-  * Veri kümesinde ayrı bir `no_helmet` sınıfı yoktur.
-* **Paket Sürümleri:** Python 3.10+, `ultralytics` (YOLOv8), `roboflow`, `python-dotenv`.
-* **Eğitim Ayarları ve Çıktı Yeri:** `yolov8n.pt` başlangıç modeliyle `imgsz=640`, `batch=16` ayarları kullanılmıştır. Eğitim çıktıları yerel `runs/` (ağırlık dosyası: `runs/detect/train/weights/best.pt`) ve `artifacts/` dizinlerinde tutulur; Git'e eklenmez ve ekip paylaşım alanı üzerinden iletilir.
+## 1. Kurulum
 
-## İlk Deneme Ölçümü ve Model Sınırları
+Proje kök dizininde temiz bir sanal ortam oluşturup eğitim bağımlılıklarını yükleyin:
 
-* **Ölçüm Yöntemi:** Model başarımı, veri kümesinin doğrulama (`valid`) ayrımı üzerinde Ultralytics doğrulama çıktılarındaki **mAP50**, **mAP50-95**, **Precision** ve **Recall** metrikleriyle ölçülür.
-* **Deneme Sonucu:** Google Colab (T4 GPU) üzerinde tamamlanan ilk eğitim denemesinde doğrulama setinde **%91.5 mAP50** elde edilmiştir. Model henüz uçtan uca yasak bölge zincirine bağlı değildir.
-* **Bilinen Sınırlar:** Veri kümesinde ayrı bir `no_helmet` etiketi bulunmadığından ve kamera açısından uzak, küçük veya örtülü başlarda baret kaçırılabileceğinden **"baret saptanmadı = kesin baretsiz (`no_helmet`)"** çıkarımı yapılmamalıdır. Belirsiz durumlar `docs/contracts.md` sözleşmesine uygun olarak **`unknown`** statüsünde değerlendirilmelidir.
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source .venv/bin/activate
 
-## Yerel Dizin ve Değerlendirme Kuralları
+pip install -r backend/requirements-train.txt
+```
+### Doğrulanan Paket Sürümleri
+- Python: `3.14.2` (yerel doğrulama) / `3.10+` (Google Colab)
+- `ultralytics`: `8.4.183`
+- `roboflow`: `1.7.1`
+- `python-dotenv`: `1.2.4`
 
-Model ağırlıkları `artifacts/`, eğitim çıktıları `runs/`, veri setleri `datasets/` altında yerel tutulabilir; Git'e eklenmez. Dosya yollarını argüman veya ayar ile alın; kişisel bilgisayar yolunu kodun içine sabitlemeyin. API anahtarlarını da kodun içine yazmayın; yerel ortam değişkeninden okuyun.
 
-Geliştirme/test çekimlerini oturum bazında ayırın. Test verisiyle eşik seçmeyin.
+## 2. Ortam Değişkeni (`ROBOFLOW_API_KEY`)
 
-Model ağırlıkları `artifacts/`, eğitim çıktıları `runs/`, veri setleri `datasets/`
-altında yerel tutulabilir; Git'e eklenmez. Dosya yollarını argüman veya ayar ile
-alın; kişisel bilgisayar yolunu kodun içine sabitlemeyin.
-API anahtarlarını da kodun içine yazmayın; yerel ortam değişkeninden okuyun.
+API anahtarını hiçbir kaynak dosyaya yazmayın. Anahtarı yerel olarak `backend/.env` dosyasına (Git dışındadır) veya doğrudan kabuk ortam değişkenine tanımlayın:
 
-Geliştirme/test çekimlerini oturum bazında ayırın. Test verisiyle eşik seçmeyin.
+```bash
+# backend/.env örneği:
+ROBOFLOW_API_KEY=your_api_key_here
+```
+
+## 3. Doğrulama ve Çalıştırma
+
+Tam eğitimi başlatmadan bağımlılıkların ve API anahtarının doğru okunduğunu test etmek için:
+
+```bash
+python backend/scripts/train.py --check
+```
+
+Eğitimi başlatmak için (GPU ortamı önerilir):
+
+```bash
+python backend/scripts/train.py
+```
+
+## 4. Çıktılar ve Git Kuralları
+
+* **Veri Kümesi Konumu:** Betik, veri kümesini `.gitignore` kapsamındaki `datasets/person2-2zzci-1/` dizinine indirir.
+* **Eğitim Çıktı Yolu:** Ağırlık dosyaları `runs/detect/helmet_runs/local_smoke_test/weights/best.pt` konumunda oluşturulur.
+* **Klasör Adı Değişimi:** Aynı `name` parametresiyle birden fazla çalıştırma yapıldığında veya farklı bir deney adı verildiğinde Ultralytics çıktı klasörünü otomatik numaralandırır (ör. `local_smoke_test2`, `local_smoke_test3` veya `runs/detect/helmet_runs/<deney_adi>/weights/best.pt`).
+* **Git Dışı Dosyalar:** `datasets/`, `runs/`, `artifacts/` dizinleri ve `.pt` uzantılı model ağırlıkları Git deposuna eklenmez; `best.pt` ortak Google Drive üzerinden paylaşılır.
