@@ -127,7 +127,7 @@ watch(
           </div>
 
           <p v-if="!canReview" role="status">
-            İzleyici rolünde olay değerlendirme yapılamaz.
+            Olay değerlendirme kaydı henüz sunucuya bağlı değil.
           </p>
           <p v-else-if="statusMessage" role="status">{{ statusMessage }}</p>
         </div>

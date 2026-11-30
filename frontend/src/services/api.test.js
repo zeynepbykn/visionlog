@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createZone, uploadVideo } from './api.js'
+import { createZone, getAnalysis, startAnalysis, uploadVideo } from './api.js'
 
 test('video yükleme API sözleşmesindeki file alanını kullanır', async () => {
   const originalFetch = globalThis.fetch
@@ -32,6 +32,26 @@ test('bölge kaydı video kimliği, ad ve normalize köşeleri gönderir', async
 
   try {
     assert.deepEqual(await createZone(5, 'Yasak alan', points), { id: 7 })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('analiz başlatma ve durum sorgusu ortak API biçimini kullanır', async () => {
+  const originalFetch = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async (url, options) => {
+    requests.push([url, options])
+    return new Response(JSON.stringify({ id: 12, video_id: 5, status: 'queued' }), { status: 201 })
+  }
+
+  try {
+    assert.equal((await startAnalysis(5)).status, 'queued')
+    assert.equal((await getAnalysis(12)).id, 12)
+    assert.equal(requests[0][0], '/api/analyses')
+    assert.equal(requests[0][1].method, 'POST')
+    assert.deepEqual(JSON.parse(requests[0][1].body), { video_id: 5 })
+    assert.equal(requests[1][0], '/api/analyses/12')
   } finally {
     globalThis.fetch = originalFetch
   }

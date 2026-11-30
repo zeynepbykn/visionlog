@@ -50,10 +50,27 @@ denemek için görüntü işleme paketleri gerekmez.
 Sude, geliştirme için ayrı `visionlog_dev` veritabanını ve sınırlı yetkili
 uygulama kullanıcısını hazırlayacaktır. `backend/.env.example` yalnızca
 örnektir; gerçek bilgiler `backend/.env` içinde tutulur ve Git'e eklenmez.
-Veritabanı bağlantısı ve `schema.sql` ilk olarak Sude'nin dalına eklenmiştir;
-`main`e alınana ve yerel kurulumda denenene kadar ortak çalışan altyapı olarak
-kabul edilmez. Tablo değişiklikleri ve API alanları `docs/contracts.md` ile
-birlikte gözden geçirilmelidir.
+Veritabanı bağlantısı ve `schema.sql` entegrasyon dalındadır. `backend/.env`
+dosyasını yerel olarak hazırlayıp `schema.sql` tablolarını geliştirme veritabanına
+uyguladıktan sonra API'yi depo kökünden bir terminalde başlatın:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+```
+
+Worker'ı ikinci terminalde depo kökünden başlatın:
+
+```powershell
+Set-Location backend
+..\.venv\Scripts\python.exe -m app.worker.runner
+```
+
+Worker terminalini `backend` klasöründen başlatın. Tek sıradaki işi denemek için
+`..\.venv\Scripts\python.exe -m app.worker.runner --once` kullanılabilir.
+`STORAGE_DIR=storage` değeri depo kökündeki `storage/` dizinine çözülür; API ve
+worker aynı dizini kullanır. Yerel veritabanında sahte kişi kareleriyle olay
+ve kanıt akışı, sentetik MP4 ile gerçek modelin olaysız analiz tamamlaması
+test edildi. Gerçek kişi/ihlal klibi ve tarayıcı akışı henüz denenmedi.
 
 ## Frontend
 
@@ -65,10 +82,8 @@ npm install
 npm run dev
 ```
 
-Adres: http://127.0.0.1:5173. `main`de henüz `package-lock.json` yoktur;
-Zeynep'in dalında bulunur. Kilit dosyası `main`e alındıktan sonraki kurulumlarda
-`npm ci` kullanılır. Bu arada yerel kurulumun ürettiği ayrı kilit dosyasını
-`main`e göndermeyin. Derleme kontrolü `npm run build` ile yapılır.
+Adres: http://127.0.0.1:5173. Entegrasyon dalında kilit dosyası vardır;
+kurulumda `npm ci` kullanılır. Derleme kontrolü `npm run build` ile yapılır.
 `node_modules` ve `dist` Git'e eklenmez. Vite geliştirme ortamında `/health`
 ve `/api` isteklerini yerel FastAPI sunucusuna yönlendirir. API ve arayüz için
 ayrı terminaller gerekir.

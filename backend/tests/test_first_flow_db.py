@@ -1,0 +1,88 @@
+"""Sahte karelerle gerçek PostgreSQL olay ve kanıt kayıt akışı."""
+
+from pathlib import Path
+
+import numpy as np
+from fastapi.testclient import TestClient
+from psycopg.rows import dict_row
+
+from app.db.database import get_connection
+from app.main import app
+from app.worker import runner
+
+
+client = TestClient(app)
+
+
+class FakeTracker:
+    def analyze_video(self, *, video_path, analysis_id, on_frame_processed, collect_frames):
+        assert Path(video_path).exists()
+        assert collect_frames is False
+        frame = np.zeros((64, 64, 3), dtype=np.uint8)
+        for index, in_zone in enumerate([True, True, True, False]):
+            on_frame_processed(
+                {
+                    "analysis_id": analysis_id,
+                    "frame_index": index,
+                    "timestamp_s": float(index),
+                    "tracks": [{
+                        "track_id": 4,
+                        "bbox_xyxy": [0.2, 0.2, 0.4, 0.8] if in_zone else [0.7, 0.2, 0.9, 0.8],
+                        "helmet_status": "unknown",
+                    }],
+                },
+                frame,
+            )
+
+
+def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path):
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path))
+    monkeypatch.setenv("DEFAULT_ORG_ID", "1")
+    uploaded = client.post(
+        "/api/videos",
+        files={"file": ("fake.mp4", b"fake-mp4-bytes", "video/mp4")},
+    )
+    assert uploaded.status_code == 201
+    video_id = uploaded.json()["id"]
+    saved_video_path = None
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT file_path FROM videos WHERE id = %s", (video_id,))
+                saved_video_path = Path(cur.fetchone()[0])
+
+        zone = client.post(
+            f"/api/videos/{video_id}/zones",
+            json={"name": "Yasak alan", "points": [[0.1, 0.1], [0.5, 0.1], [0.5, 0.9], [0.1, 0.9]]},
+        )
+        assert zone.status_code == 201
+
+        created = client.post("/api/analyses", json={"video_id": video_id})
+        assert created.status_code == 201
+        analysis_id = created.json()["id"]
+        claimed = runner.claim_queued_analysis(analysis_id)
+        assert claimed == {"id": analysis_id, "video_id": video_id}
+        runner.run_analysis(claimed, tracker_factory=FakeTracker)
+        runner.update_analysis_status(analysis_id, "completed")
+
+        status = client.get(f"/api/analyses/{analysis_id}")
+        assert status.status_code == 200
+        assert status.json()["status"] == "completed"
+        events = client.get(f"/api/analyses/{analysis_id}/events")
+        assert events.status_code == 200
+        assert len(events.json()) == 1
+        event = events.json()[0]
+        assert (event["zone_id"], event["track_id"], event["started_at_s"], event["ended_at_s"]) == (
+            zone.json()["id"], 4, 0.0, 3.0,
+        )
+        evidence = client.get(f"/api/events/{event['id']}/evidence")
+        assert evidence.status_code == 200
+        assert evidence.headers["content-type"] == "image/jpeg"
+        assert evidence.content.startswith(b"\xff\xd8")
+    finally:
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cur:
+                cur.execute("DELETE FROM videos WHERE id = %s", (video_id,))
+            conn.commit()
+        if saved_video_path is not None:
+            saved_video_path.unlink(missing_ok=True)

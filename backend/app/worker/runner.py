@@ -1,0 +1,189 @@
+"""Kuyruktaki analizleri API isteğinden ayrı bir süreçte işler."""
+
+import argparse
+import logging
+import os
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from psycopg.rows import dict_row
+
+from app.config import get_storage_dir
+from app.db.database import get_connection
+from app.worker.pipeline import process_video_zones
+
+logger = logging.getLogger(__name__)
+
+
+def claim_queued_analysis(analysis_id: int | None = None) -> dict[str, int] | None:
+    """Bir işi kilitleyip running yapar; ikinci worker aynı işi alamaz."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            query = "SELECT id, video_id FROM analyses WHERE status = 'queued'"
+            params = ()
+            if analysis_id is not None:
+                query += " AND id = %s"
+                params = (analysis_id,)
+            query += " ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1"
+            cur.execute(query, params)
+            analysis = cur.fetchone()
+            if analysis is not None:
+                cur.execute(
+                    """UPDATE analyses SET status = 'running', started_at = NOW(),
+                       error_message = NULL WHERE id = %s""",
+                    (analysis["id"],),
+                )
+        conn.commit()
+    return analysis
+
+
+def load_video_and_zones(video_id: int) -> tuple[str, list[dict[str, Any]]]:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT file_path FROM videos WHERE id = %s", (video_id,))
+            video = cur.fetchone()
+            if video is None:
+                raise ValueError("Analizin videosu bulunamadı")
+            cur.execute("SELECT id, points FROM zones WHERE video_id = %s ORDER BY id", (video_id,))
+            zones = cur.fetchall()
+    if not zones:
+        raise ValueError("Video için kaydedilmiş bölge yok")
+    return video["file_path"], zones
+
+
+def update_analysis_status(analysis_id: int, status: str, error_message: str | None = None) -> None:
+    if status not in {"completed", "failed"}:
+        raise ValueError("Geçersiz bitiş durumu")
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """UPDATE analyses SET status = %s, finished_at = NOW(), error_message = %s
+                   WHERE id = %s AND status = 'running'""",
+                (status, error_message, analysis_id),
+            )
+            if cur.rowcount != 1:
+                raise RuntimeError("Analiz durumu güncellenemedi")
+        conn.commit()
+
+
+def _write_evidence(frame: Any, analysis_id: int) -> Path:
+    if frame is None:
+        raise ValueError("Olay kanıtı için video karesi yok")
+    import cv2  # API sunucusu, görüntü işleme paketlerini yüklemek zorunda değildir.
+
+    storage_dir = get_storage_dir()
+    evidence_dir = storage_dir / "evidence" / str(analysis_id)
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    path = evidence_dir / f"{uuid.uuid4().hex}.jpg"
+    if not cv2.imwrite(str(path), frame):
+        raise OSError("Kanıt karesi kaydedilemedi")
+    return path
+
+
+def _create_event(event: dict[str, Any], evidence_path: Path) -> int:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO events
+                   (organization_id, analysis_id, video_id, zone_id, track_id,
+                    event_type, started_at_s, ended_at_s, evidence_timestamp_s, evidence_path)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, %s, %s)
+                   RETURNING id""",
+                (
+                    event["organization_id"], event["analysis_id"], event["video_id"],
+                    event["zone_id"], event["track_id"], event["event_type"],
+                    event["started_at_s"], event["evidence_timestamp_s"], str(evidence_path),
+                ),
+            )
+            event_id = cur.fetchone()[0]
+        conn.commit()
+    return event_id
+
+
+def _close_event(event_id: int, ended_at_s: float) -> None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """UPDATE events SET ended_at_s = %s
+                   WHERE id = %s AND ended_at_s IS NULL""",
+                (ended_at_s, event_id),
+            )
+            if cur.rowcount != 1:
+                raise RuntimeError("Açık olay kaydı bulunamadı")
+        conn.commit()
+
+
+class EventSink:
+    """Bir olayın açılış ve kapanış bildirimlerini aynı DB satırına yazar."""
+
+    def __init__(self) -> None:
+        self._event_ids: dict[tuple[int, int, int, float], int] = {}
+
+    def __call__(self, event: dict[str, Any], frame: Any) -> None:
+        key = (event["analysis_id"], event["zone_id"], event["track_id"], event["started_at_s"])
+        if event["ended_at_s"] is None:
+            evidence_path = _write_evidence(frame, event["analysis_id"])
+            try:
+                event_id = _create_event(event, evidence_path)
+            except Exception:
+                evidence_path.unlink(missing_ok=True)
+                raise
+            self._event_ids[key] = event_id
+        else:
+            event_id = self._event_ids.pop(key)
+            _close_event(event_id, event["ended_at_s"])
+
+
+def run_analysis(analysis: dict[str, int], tracker_factory: Any = None, on_event: Any = None) -> None:
+    video_path, zones = load_video_and_zones(analysis["video_id"])
+    organization_id = int(os.getenv("DEFAULT_ORG_ID", "1"))
+    if tracker_factory is None:
+        from app.vision.person_tracker import PersonTracker
+
+        tracker_factory = PersonTracker
+    tracker = tracker_factory()
+    process_video_zones(
+        tracker,
+        video_path=video_path,
+        analysis_id=analysis["id"],
+        organization_id=organization_id,
+        video_id=analysis["video_id"],
+        zones=zones,
+        on_event=on_event if on_event is not None else EventSink(),
+    )
+
+
+def run_once() -> bool:
+    analysis = claim_queued_analysis()
+    if analysis is None:
+        return False
+    try:
+        run_analysis(analysis)
+    except Exception:
+        logger.exception("Analiz %s başarısız oldu", analysis["id"])
+        update_analysis_status(analysis["id"], "failed", "Analiz işlenemedi; worker günlüğünü inceleyin.")
+    else:
+        update_analysis_status(analysis["id"], "completed")
+    return True
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="VisionLog analiz worker'ı")
+    parser.add_argument("--once", action="store_true", help="Bir sıradaki işi çalıştırıp çık")
+    parser.add_argument("--poll-seconds", type=float, default=2.0)
+    args = parser.parse_args()
+    if args.poll_seconds <= 0:
+        parser.error("--poll-seconds sıfırdan büyük olmalıdır")
+    logging.basicConfig(level=logging.INFO)
+    while True:
+        processed = run_once()
+        if args.once:
+            return
+        if not processed:
+            time.sleep(args.poll_seconds)
+
+
+if __name__ == "__main__":
+    main()
