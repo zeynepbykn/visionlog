@@ -7,6 +7,8 @@ Sözleşme      : docs/contracts.md (Takip -> Bölge Hesabı Kare Zarfı)
 Görevi        : MP4 video karelerindeki insanları YOLOv8 ile tespit etmek,
                 ByteTrack ile takip etmek ve koordinatları [0, 1] aralığına
                 normalize ederek ortak sözleşme formatında döndürmektir.
+Not           : Baret modeli (Beiza) entegre edilene kadar 'helmet_status'
+                alanı sözleşme gereği geçici olarak 'unknown' döndürülür.
 =============================================================================
 """
 
@@ -50,20 +52,8 @@ class PersonTracker:
 
         Dönüş Değerleri:
             Tuple[Dict[str, Any], Any]:
-                1. Sözleşmeye uygun kare zarfı sözlüğü:
-                   {
-                       "analysis_id": int,
-                       "frame_index": int,
-                       "timestamp_s": float,
-                       "tracks": [
-                           {
-                               "track_id": int | None,
-                               "bbox_xyxy": [sol, ust, sag, alt],
-                               "helmet_status": "unknown"
-                           }
-                       ]
-                   }
-                2. Olay motorunun ihlal anında kanıt görseli kaydedebilmesi için ham 'frame'.
+                1. Sözleşmeye uygun kare zarfı sözlüğü
+                2. Olay motorunun ihlal anında kanıt görseli kaydedebilmesi için ham 'frame'
         """
         # Video zaman damgası (saniye): Bilgisayar hızından bağımsız olarak video FPS'ine göre hesaplanır
         timestamp_s = round(frame_index / fps, 2) if fps > 0 else 0.0
@@ -103,8 +93,6 @@ class PersonTracker:
             for box in boxes:
                 # Sözleşme Kuralı (contracts.md):
                 # Kararlı takip kimliği henüz oluşmadıysa '-1' değil 'None' (JSON: null) atanır.
-                # Böylece bu kişi bölgedeki anlık kişi sayısına (person_count) katılır,
-                # ancak kişi bazlı süreklilik olayında aynı kişiymiş gibi birleştirilmez.
                 track_id = int(box.id[0]) if box.id is not None else None
 
                 # Piksel cinsinden sınırlayıcı kutu koordinatlarını al: [x_min, y_min, x_max, y_max]
@@ -112,7 +100,6 @@ class PersonTracker:
 
                 # Koordinat Normalizasyonu:
                 # Piksel değerlerini genişlik ve yüksekliğe bölerek [0.0, 1.0] aralığına indirger.
-                # max(0.0, min(1.0, ...)) ile görüntü sınırları dışına taşmalar engellenir.
                 normalized_bbox = [
                     round(max(0.0, min(1.0, xyxy[0] / width)), 4),   # sol (x_min)
                     round(max(0.0, min(1.0, xyxy[1] / height)), 4),  # üst (y_min)
@@ -120,8 +107,7 @@ class PersonTracker:
                     round(max(0.0, min(1.0, xyxy[3] / height)), 4)   # alt (y_max)
                 ]
 
-                # Kişi tespit kaydını kare zarfının 'tracks' listesine ekle.
-                # Baret modeli henüz sisteme entegre edilmediği için sözleşme gereği 'unknown' atanır.
+                # Geçici karar: Baret modeli entegre edilene kadar 'unknown' atanır
                 frame_payload["tracks"].append({
                     "track_id": track_id,
                     "bbox_xyxy": normalized_bbox,
@@ -134,7 +120,8 @@ class PersonTracker:
         self,
         video_path: str,
         analysis_id: int = 1,
-        on_frame_processed: Optional[Callable[[Dict[str, Any], Any], None]] = None
+        on_frame_processed: Optional[Callable[[Dict[str, Any], Any], None]] = None,
+        collect_frames: bool = True
     ) -> List[Dict[str, Any]]:
         """
         Sude'nin API / arka plan işçisi (worker) ve ortak entegrasyon hattı için
@@ -145,9 +132,14 @@ class PersonTracker:
             analysis_id        : Başlatılan analiz kaydının veritabanı kimliği.
             on_frame_processed : Her kare işlendiğinde Zeynep (geometri) ve Fuat (olay motoru)
                                  adımlarını anlık tetiklemek için opsiyonel geri çağırma işlevi.
+            collect_frames     : Uzun videolarda bellek (RAM) tasarrufu için kontrol bayrağı.
+                                 True ise tüm kare zarfları listede tutulup döndürülür;
+                                 False ise veriler yalnızca 'on_frame_processed' ile akar ve
+                                 bellekte biriktirilmez.
 
         Dönüş Değeri:
-            List[Dict[str, Any]]: Videodaki tüm karelerin sözleşme uyumlu zarf listesi.
+            List[Dict[str, Any]]: 'collect_frames=True' ise kare zarfı listesi,
+                                  'False' ise bellek dostu boş liste ([]).
         """
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
@@ -159,7 +151,6 @@ class PersonTracker:
 
         while cap.isOpened():
             ret, frame = cap.read()
-            # Video sonuna ulaşıldıysa döngüyü sonlandır
             if not ret:
                 break
 
@@ -171,7 +162,9 @@ class PersonTracker:
                 analysis_id=analysis_id
             )
 
-            all_frames_data.append(frame_payload)
+            # Bellek kontrolü: Uzun videolarda worker streaming yaparken RAM şişmesini önler
+            if collect_frames:
+                all_frames_data.append(frame_payload)
 
             # Dışarıdan bir işlem hattı (Zeynep -> Fuat) bağlandıysa anlık olarak çalıştır
             if on_frame_processed is not None:
@@ -179,6 +172,5 @@ class PersonTracker:
 
             frame_index += 1
 
-        # Video kaynağını serbest bırak
         cap.release()
         return all_frames_data
