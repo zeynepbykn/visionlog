@@ -52,11 +52,12 @@ ortak entegrasyon işidir. Bu işler tamamlanmış olarak işaretlenmez.
 
 Kübra, Zeynep, Fuat ve Sude dalları `integration/first-flow` dalında birleşti.
 `feat/first-flow-wiring` dalındaki ayrı bağlantı, takip karelerinden bölge hesabı
-ve `restricted_entry` olay bildirimlerini üretir; 30 backend davranış testi
-(geometri, olay motoru ve yeni bağlantı) ile doğrulanır. Bu bağlantı henüz
-analiz işini çalıştıran worker'a, veritabanı olay kaydına veya kanıt dosyasına
-bağlı değildir. Frontend de analiz başlatma ve olay ekranlarını birleştirmemiştir.
-Bu eksikler ve gerçek MP4 ile uçtan uca deneme tamamlanmadan `main`e alınmaz.
+ve `restricted_entry` olay bildirimlerini üretir. Aynı dalda ayrı worker,
+başlangıç/kapanış olay kaydı, kanıt dosyası üretimi ve analiz/olay arayüzü de
+eklendi. Veritabanı ve görüntü işleme gerektirmeyen 37 backend testi, 6 frontend
+testi ve frontend derlemesi geçti. Gerçek PostgreSQL ve izinli MP4 ile uçtan uca deneme, tam takip testleri
+ve görüntü erişimi için yetki kontrolü henüz doğrulanmadı. Bu kontroller
+tamamlanmadan çalışır bütünleşik sürüm olarak `main`e alınmaz.
 
 ## Ders kilometre taşları
 

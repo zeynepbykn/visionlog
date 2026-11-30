@@ -1,10 +1,97 @@
 <script setup>
-import { ref } from 'vue'
-import { checkHealth } from './services/api.js'
+import { onBeforeUnmount, ref } from 'vue'
+import { checkHealth, getAnalysis, startAnalysis } from './services/api.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
+import EventList from './components/EventList.vue'
+import EventEvidencePanel from './components/EventEvidencePanel.vue'
 
 const status = ref('Henüz kontrol edilmedi.')
 const checking = ref(false)
+const uploadedVideoId = ref(null)
+const savedZoneId = ref(null)
+const analysisId = ref(null)
+const analysisStatus = ref('')
+const analysisError = ref('')
+const starting = ref(false)
+const selectedEvent = ref(null)
+const eventsRefreshToken = ref(0)
+let pollTimer = null
+let polling = false
+
+const statusLabels = {
+  queued: 'Sırada',
+  running: 'Çalışıyor',
+  completed: 'Tamamlandı',
+  failed: 'Başarısız',
+  cancelled: 'İptal edildi',
+}
+
+function stopPolling() {
+  if (pollTimer !== null) clearInterval(pollTimer)
+  pollTimer = null
+}
+
+function resetForNewVideo() {
+  stopPolling()
+  uploadedVideoId.value = null
+  savedZoneId.value = null
+  analysisId.value = null
+  analysisStatus.value = ''
+  analysisError.value = ''
+  selectedEvent.value = null
+}
+
+function videoUploaded(video) {
+  uploadedVideoId.value = video.id
+  savedZoneId.value = null
+}
+
+function zoneSaved(zone) {
+  savedZoneId.value = zone.id
+}
+
+async function refreshAnalysis() {
+  if (analysisId.value === null || polling) return
+  const currentAnalysisId = analysisId.value
+  polling = true
+  try {
+    const analysis = await getAnalysis(currentAnalysisId)
+    if (analysisId.value !== currentAnalysisId) return
+    analysisStatus.value = analysis.status
+    analysisError.value = analysis.error_message || ''
+    if (['completed', 'failed', 'cancelled'].includes(analysis.status)) {
+      stopPolling()
+      eventsRefreshToken.value += 1
+    }
+  } catch (error) {
+    if (analysisId.value !== currentAnalysisId) return
+    stopPolling()
+    analysisError.value = error.message
+  } finally {
+    polling = false
+  }
+}
+
+async function startSelectedAnalysis() {
+  if (uploadedVideoId.value === null || savedZoneId.value === null || starting.value) return
+  const currentVideoId = uploadedVideoId.value
+  starting.value = true
+  analysisError.value = ''
+  selectedEvent.value = null
+  try {
+    const analysis = await startAnalysis(currentVideoId)
+    if (uploadedVideoId.value !== currentVideoId) return
+    analysisId.value = analysis.id
+    analysisStatus.value = analysis.status
+    stopPolling()
+    pollTimer = setInterval(refreshAnalysis, 2000)
+  } catch (error) {
+    if (uploadedVideoId.value !== currentVideoId) return
+    analysisError.value = error.message
+  } finally {
+    starting.value = false
+  }
+}
 
 async function checkBackend() {
   checking.value = true
@@ -17,16 +104,45 @@ async function checkBackend() {
     checking.value = false
   }
 }
+
+onBeforeUnmount(stopPolling)
 </script>
 
 <template>
   <main>
     <h1>VisionLog</h1>
-    <p>Yerel video önizleme ve bölge çizimi hazırlanıyor; analiz henüz bağlı değil.</p>
+    <p>Video yükleyip bölge kaydettikten sonra yasak bölge analizini başlatabilirsiniz.</p>
     <button type="button" :disabled="checking" @click="checkBackend">
       {{ checking ? 'Kontrol ediliyor…' : 'Backend bağlantısını kontrol et' }}
     </button>
     <p role="status">{{ status }}</p>
-    <VideoZoneSetup />
+    <VideoZoneSetup
+      @video-selected="resetForNewVideo"
+      @video-uploaded="videoUploaded"
+      @zone-saved="zoneSaved"
+    />
+
+    <section aria-labelledby="analysis-title">
+      <h2 id="analysis-title">Analiz</h2>
+      <button
+        type="button"
+        :disabled="uploadedVideoId === null || savedZoneId === null || starting || ['queued', 'running'].includes(analysisStatus)"
+        @click="startSelectedAnalysis"
+      >
+        {{ starting ? 'Başlatılıyor…' : 'Analizi başlat' }}
+      </button>
+      <p v-if="analysisId !== null" role="status">
+        Analiz #{{ analysisId }}: {{ statusLabels[analysisStatus] || analysisStatus }}
+      </p>
+      <p v-if="analysisError" role="alert">{{ analysisError }}</p>
+    </section>
+
+    <EventList
+      :analysis-id="analysisId"
+      :selected-event-id="selectedEvent?.id"
+      :refresh-token="eventsRefreshToken"
+      @select-event="selectedEvent = $event"
+    />
+    <EventEvidencePanel :event="selectedEvent" :can-review="false" />
   </main>
 </template>

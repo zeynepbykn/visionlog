@@ -37,3 +37,17 @@ export async function createZone(videoId, name, points) {
   })
   return readApiResponse(response)
 }
+
+export async function startAnalysis(videoId) {
+  const response = await fetch('/api/analyses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ video_id: videoId }),
+  })
+  return readApiResponse(response)
+}
+
+export async function getAnalysis(analysisId) {
+  const response = await fetch(`/api/analyses/${encodeURIComponent(analysisId)}`)
+  return readApiResponse(response)
+}

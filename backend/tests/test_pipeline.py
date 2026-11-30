@@ -97,3 +97,5 @@ def test_two_zones_keep_separate_event_identities():
     )
 
     assert {(event["zone_id"], event["track_id"]) for event in notifications} == {(7, 4), (8, 5)}
+    assert len(notifications) == 4  # İki başlangıç ve video sonunda iki kapanış.
+    assert sorted(event["ended_at_s"] for event in notifications if event["ended_at_s"] is not None) == [2.0, 2.0]

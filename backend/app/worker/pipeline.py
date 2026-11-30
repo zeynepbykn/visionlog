@@ -34,8 +34,13 @@ def process_video_zones(
         organization_id=organization_id,
         video_id=video_id,
     )
+    last_timestamp_s = None
+    last_frame = None
 
     def process_frame(frame_data: dict[str, Any], raw_frame: Any) -> None:
+        nonlocal last_timestamp_s, last_frame
+        last_timestamp_s = frame_data["timestamp_s"]
+        last_frame = raw_frame
         for zone_id, polygon in prepared_zones:
             zone_result = build_zone_frame_result(frame_data, zone_id, polygon)
             for event in engine.process_frame(zone_result):
@@ -47,3 +52,10 @@ def process_video_zones(
         on_frame_processed=process_frame,
         collect_frames=False,
     )
+
+    # Video bittiğinde halen açık olan olaylar artık devam etmiyor sayılır.
+    for event in engine.get_events():
+        if event["ended_at_s"] is None:
+            closed_event = dict(event)
+            closed_event["ended_at_s"] = last_timestamp_s
+            on_event(closed_event, last_frame)

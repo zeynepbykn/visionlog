@@ -3,7 +3,7 @@ import { onBeforeUnmount, ref } from 'vue'
 import { createZone, uploadVideo } from '../services/api.js'
 import { polygonValidationError } from '../utils/polygon.js'
 
-const emit = defineEmits(['video-selected', 'zone-updated'])
+const emit = defineEmits(['video-selected', 'video-uploaded', 'zone-updated', 'zone-saved'])
 
 const videoUrl = ref('')
 const videoName = ref('')
@@ -56,6 +56,7 @@ async function uploadSelectedVideo() {
     const video = await uploadVideo(selectedFile.value)
     if (!Number.isInteger(video?.id)) throw new Error('Sunucu video kimliği döndürmedi.')
     uploadedVideoId.value = video.id
+    emit('video-uploaded', video)
     message.value = `Video sunucuya yüklendi (kimlik: ${video.id}). Bölgeyi kaydedebilirsiniz.`
   } catch (error) {
     message.value = `Video yüklenemedi: ${error.message}`
@@ -83,6 +84,7 @@ async function saveZone() {
     const zone = await createZone(uploadedVideoId.value, name, points.value)
     if (!Number.isInteger(zone?.id)) throw new Error('Sunucu bölge kimliği döndürmedi.')
     savedZoneId.value = zone.id
+    emit('zone-saved', zone)
     message.value = `Bölge kaydedildi (kimlik: ${zone.id}).`
   } catch (error) {
     message.value = `Bölge kaydedilemedi: ${error.message}`

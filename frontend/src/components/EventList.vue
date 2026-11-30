@@ -11,6 +11,10 @@ const props = defineProps({
     type: [Number, String],
     default: null,
   },
+  refreshToken: {
+    type: Number,
+    default: 0,
+  },
 })
 
 const emit = defineEmits(['select-event'])
@@ -66,7 +70,7 @@ async function loadEvents() {
   }
 }
 
-watch(() => props.analysisId, loadEvents, { immediate: true })
+watch(() => [props.analysisId, props.refreshToken], loadEvents, { immediate: true })
 </script>
 
 <template>

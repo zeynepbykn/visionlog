@@ -1,6 +1,5 @@
 """Video yükleme ve listeleme endpoint'leri (/api/videos)."""
 
-import os
 import shutil
 import uuid
 from pathlib import Path
@@ -9,13 +8,14 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 
+from app.config import get_storage_dir
 from app.db.database import get_connection
 from app.schemas.video import VideoResponse
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
 
-# .env içindeki STORAGE_DIR yolunu okur (yoksa ../storage kullanır)
-STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "../storage")).resolve()
+# API ve worker aynı depolama dizinini kullanır.
+STORAGE_DIR = get_storage_dir()
 VIDEOS_DIR = STORAGE_DIR / "videos"
 
 

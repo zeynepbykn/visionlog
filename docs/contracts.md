@@ -81,10 +81,10 @@ result = build_zone_frame_result(frame_data, zone_id, prepared_polygon)  # Her k
 
 `feat/first-flow-wiring` dalındaki `process_video_zones`, Kübra'nın
 `analyze_video` geri çağrısını bu bölge hesabına ve Fuat'ın `EventEngine`
-işlevine bağlar. Başlayan ve kapanan olayları sunucu içindeki `on_event`
-geri çağrısına iletir. Veritabanı kaydı, kanıt üretimi ve `queued` analiz işinin
-gerçekten çalıştırılması bu modüle henüz bağlanmamıştır. `person_count` o karede
-bölge içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
+işlevine bağlar. Başlayan ve kapanan olayları `EventSink` aynı veritabanı satırına
+yazar; ayrı worker `queued` işleri alıp durumlarını günceller. Bu kod gerçek
+PostgreSQL ve MP4 ile henüz doğrulanmamıştır. `person_count` o karede bölge
+içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
 
 ## Olay motoru → kayıt: hedef olay verisi
 İlk olay türü `restricted_entry` olur. Hedef olay verisinde `analysis_id`,
@@ -142,11 +142,11 @@ hata davranışları uygulanıp belgelenmelidir.
 
 | Yer / sorumlu | Mevcut durum | Gerekli uyum |
 | --- | --- | --- |
-| Takip kodu / Kübra | `integration/first-flow` dalında sözleşme alanlarıyla kare zarfı üretiyor; ByteTrack açıkça seçiliyor | Yeni geri çağrı bağlantısını gerçek izinli MP4 ile doğrulamak |
-| Bölge işlevleri / Zeynep | Geometri, kişi sayımı ve Vue video/bölge ekranı entegrasyon dalında; `feat/first-flow-wiring` dalında takip → bölge → olay bağlantısı test edildi | Bu bağlantıyı worker ile çalıştırmak; yükleme ve bölge kaydını gerçek API ile doğrulamak |
-| Olay kuralları / Fuat | `EventEngine` ve olay inceleme bileşenleri entegrasyon dalında; olayın başlangıç/kapanış bildirimleri yeni bağlantıda üretildi | Olayı veritabanında tek satırda açıp kapatmak; kanıtı ve arayüzü bağlamak |
-| API dalı / Sude | Video, bölge, analiz ve olay rotaları entegrasyon dalında; analiz başlatma `queued` kaydı açıyor | Sıradaki işi alan worker'ı çalıştırmak; durumları `running`/`completed`/`failed` olarak güncellemek |
-| API veri ve erişim / Sude | Yanıt şemalarından yerel dosya yolları ve `/storage` sunumu çıkarıldı | Olay kayıt işlevleri, kanıt üretimi ve gerçek görüntülerden önce yetki kontrolü/güvenli erişim tamamlanmalı |
+| Takip kodu / Kübra | `integration/first-flow` dalında sözleşme alanlarıyla kare zarfı üretiyor; ByteTrack açıkça seçiliyor | Worker ile izinli MP4 üzerinde gerçek kare akışını doğrulamak |
+| Bölge işlevleri / Zeynep | Geometri, kişi sayımı ve video/bölge ekranı entegrasyon dalında; takip → bölge → olay bağlantısı ayrı dalda test edildi | Gerçek API ve MP4 ile bölge sonucunu doğrulamak |
+| Olay kuralları / Fuat | `EventEngine` entegrasyon dalında; ayrı dalda olay başlangıcı/kapanışı aynı DB satırına yazılacak biçimde bağlandı | Gerçek veritabanı kaydı ve kanıt görüntüsünü doğrulamak |
+| API ve worker / Sude | API `queued` kayıt açıyor; ayrı dalda worker sıradaki işi işleyip durumunu güncelliyor | PostgreSQL ile iş durumlarını ve hata akışını doğrulamak |
+| Veri ve erişim / Sude | Yerel dosya yolları API yanıtından çıkarıldı, kanıt dosyası kimlikle açılıyor | Gerçek görüntülerden önce yetki kontrolü/güvenli erişim tamamlanmalı |
 | Eğitim verisi / Beiza | Eğitim betiğinin veri sınıfları ve model çıktısı ortak `helmet_status` biçimiyle doğrulanmadı | Baret modelinin sınıflarını, kullanım koşullarını ve `unknown` davranışını belgelemek |
 
 Bir dalın varlığı, ilgili işlevin `main` içinde veya uçtan uca çalıştığı anlamına

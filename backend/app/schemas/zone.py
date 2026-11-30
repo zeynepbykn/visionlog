@@ -3,6 +3,8 @@
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 
+from app.rules.geometry import prepare_polygon
+
 
 class ZoneCreate(BaseModel):
     """Frontend'den yeni bölge oluştururken beklenen JSON formatı."""
@@ -28,6 +30,9 @@ class ZoneCreate(BaseModel):
 
         if len(unique_points) < 3:
             raise ValueError("Bölge en az 3 farklı noktadan oluşmalıdır.")
+
+        # Arayüzün erken uyarısına güvenilmez; API de geçersiz çokgeni reddeder.
+        prepare_polygon(points)
 
         return points
 
