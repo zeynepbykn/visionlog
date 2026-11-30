@@ -39,7 +39,6 @@ class EventResponse(BaseModel):
     ended_at_s: float | None = None             # Olayın videodaki bitiş saniyesi
     evidence_timestamp_s: float | None = None   # Kanıt karesinin videodaki saniyesi
     confidence: float | None = None             # Model güven skoru (0.0 - 1.0)
-    evidence_path: str | None = None
     # dict[str, Any]: PostgreSQL'deki JSONB metadata alanını esnek sözlük olarak karşılar
     metadata: dict[str, Any] | None = None
     created_at: datetime

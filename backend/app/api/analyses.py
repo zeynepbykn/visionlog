@@ -85,7 +85,7 @@ def list_analysis_events(analysis_id: int):
                 """
                 SELECT id, organization_id, analysis_id, video_id, zone_id, track_id,
                        event_type, started_at_s, ended_at_s, evidence_timestamp_s,
-                       confidence, evidence_path, metadata, created_at
+                       confidence, metadata, created_at
                 FROM events
                 WHERE analysis_id = %s
                 ORDER BY started_at_s ASC, id ASC
