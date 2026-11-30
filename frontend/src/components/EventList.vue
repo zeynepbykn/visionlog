@@ -1,0 +1,173 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { fetchAnalysisEvents } from '../services/eventsApi'
+
+const props = defineProps({
+  analysisId: {
+    type: [Number, String],
+    default: null,
+  },
+  selectedEventId: {
+    type: [Number, String],
+    default: null,
+  },
+})
+
+const emit = defineEmits(['select-event'])
+
+const events = ref([])
+const loading = ref(false)
+const errorMessage = ref('')
+const selectedType = ref('all')
+
+const EVENT_TYPE_LABELS = {
+  restricted_entry: 'Yasak Bölgeye Giriş',
+  no_helmet: 'Baretsiz Çalışma',
+  capacity_exceeded: 'Kapasite Aşımı',
+}
+
+const availableTypes = computed(() => {
+  const types = new Set(events.value.map((item) => item.event_type).filter(Boolean))
+  return Array.from(types)
+})
+
+const filteredEvents = computed(() => {
+  if (selectedType.value === 'all') return events.value
+  return events.value.filter((item) => item.event_type === selectedType.value)
+})
+
+function formatEventType(type) {
+  return EVENT_TYPE_LABELS[type] || type || '-'
+}
+
+function formatTime(seconds) {
+  if (seconds === null || seconds === undefined) return 'Devam Ediyor'
+  return `${Number(seconds).toFixed(1)} sn`
+}
+
+async function loadEvents() {
+  if (!props.analysisId) {
+    events.value = []
+    errorMessage.value = ''
+    return
+  }
+
+  loading.value = true
+  errorMessage.value = ''
+
+  try {
+    const data = await fetchAnalysisEvents(props.analysisId)
+    events.value = Array.isArray(data) ? data : []
+  } catch (error) {
+    events.value = []
+    errorMessage.value = error instanceof Error ? error.message : 'Sunucuya erişilemedi.'
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(() => props.analysisId, loadEvents, { immediate: true })
+</script>
+
+<template>
+  <section aria-labelledby="event-list-title">
+    <div class="header-row">
+      <h2 id="event-list-title">Tespit Edilen Olaylar</h2>
+      <div class="controls">
+        <label for="event-type-filter">Olay türü</label>
+        <select id="event-type-filter" v-model="selectedType" :disabled="loading">
+          <option value="all">Tümü</option>
+          <option v-for="type in availableTypes" :key="type" :value="type">
+            {{ formatEventType(type) }}
+          </option>
+        </select>
+        <button type="button" :disabled="loading || !analysisId" @click="loadEvents">
+          Yenile
+        </button>
+      </div>
+    </div>
+
+    <p v-if="!analysisId" role="status">Olayları görüntülemek için bir analiz seçin.</p>
+    <p v-else-if="loading" role="status">Olaylar yükleniyor...</p>
+    <div v-else-if="errorMessage" role="status" class="error-box">
+      <p>{{ errorMessage }}</p>
+      <button type="button" @click="loadEvents">Tekrar dene</button>
+    </div>
+    <p v-else-if="filteredEvents.length === 0" role="status">
+      Bu analizde kayıtlı olay bulunmamaktadır.
+    </p>
+
+    <table v-else class="event-table">
+      <thead>
+        <tr>
+          <th scope="col">Olay Türü</th>
+          <th scope="col">Bölge</th>
+          <th scope="col">Kişi (Track)</th>
+          <th scope="col">Başlangıç</th>
+          <th scope="col">Bitiş</th>
+          <th scope="col">Durum</th>
+          <th scope="col">İşlem</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="item in filteredEvents"
+          :key="item.id"
+          :class="{ selected: item.id === selectedEventId }"
+        >
+          <td>{{ formatEventType(item.event_type) }}</td>
+          <td>#{{ item.zone_id ?? '-' }}</td>
+          <td>{{ item.track_id ?? '-' }}</td>
+          <td>{{ formatTime(item.started_at_s) }}</td>
+          <td>{{ formatTime(item.ended_at_s) }}</td>
+          <td>
+            <span class="status-badge">
+              {{ item.ended_at_s === null || item.ended_at_s === undefined ? 'Devam Ediyor' : 'Tamamlandı' }}
+            </span>
+          </td>
+          <td>
+            <button type="button" @click="emit('select-event', item)">
+              İncele
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</template>
+
+<style scoped>
+.header-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.event-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.event-table th,
+.event-table td {
+  border: 1px solid #d0d7de;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.event-table tr.selected {
+  background-color: #eef6ff;
+}
+.status-badge {
+  font-weight: 600;
+}
+.error-box {
+  padding: 0.75rem;
+  border: 1px solid #c93c37;
+}
+</style>
