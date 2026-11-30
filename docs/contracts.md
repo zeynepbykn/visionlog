@@ -82,8 +82,10 @@ result = build_zone_frame_result(frame_data, zone_id, prepared_polygon)  # Her k
 `feat/first-flow-wiring` dalındaki `process_video_zones`, Kübra'nın
 `analyze_video` geri çağrısını bu bölge hesabına ve Fuat'ın `EventEngine`
 işlevine bağlar. Başlayan ve kapanan olayları `EventSink` aynı veritabanı satırına
-yazar; ayrı worker `queued` işleri alıp durumlarını günceller. Bu kod gerçek
-PostgreSQL ve MP4 ile henüz doğrulanmamıştır. `person_count` o karede bölge
+yazar; ayrı worker `queued` işleri alıp durumlarını günceller. Yerel PostgreSQL
+ve sahte kişi kareleriyle kayıt/kanıt akışı, sentetik MP4 ve gerçek modelle
+olaysız analiz tamamlanması test edildi. Gerçek kişi içeren bir klipte olay
+tespiti henüz doğrulanmadı. `person_count` o karede bölge
 içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
 
 ## Olay motoru → kayıt: hedef olay verisi

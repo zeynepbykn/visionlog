@@ -14,8 +14,10 @@ değildir; fabrika kayıtlarıyla olası pilot, gerekli izinler sağlanırsa ayr
 `integration/first-flow` dalında takip, bölge hesabı, olay motoru, API ve
 veritabanı modülleri birleştirilmiştir. `feat/first-flow-wiring` dalı bunların
 arasına analiz worker'ını, olay/kanıt kaydını ve analiz/olay arayüz bağlantılarını
-ekler. Gerçek PostgreSQL ve izinli MP4 ile uçtan uca deneme henüz yapılmadığı
-için çalışan bütünleşik sürüm olarak kabul edilmez. Baret modeli bağlantısı,
+ekler. Yerel PostgreSQL üzerinde sahte kişi kareleriyle olay ve kanıt akışı,
+sentetik MP4 ile gerçek modelin analiz işini tamamlaması test edildi. Gerçek
+kişinin yasak bölgeye girdiği izinli bir klip ve tarayıcı akışı henüz
+doğrulanmadı. Baret modeli bağlantısı,
 kullanıcı yetkilendirmesi ve gerçek görüntüler için güvenli erişim de açıktır.
 [Ortak veri sözleşmesindeki](docs/contracts.md) alan adları ve açık
 entegrasyon işleri kod yazmadan önce okunmalıdır.

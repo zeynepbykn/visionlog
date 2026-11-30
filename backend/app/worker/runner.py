@@ -17,14 +17,17 @@ from app.worker.pipeline import process_video_zones
 logger = logging.getLogger(__name__)
 
 
-def claim_queued_analysis() -> dict[str, int] | None:
+def claim_queued_analysis(analysis_id: int | None = None) -> dict[str, int] | None:
     """Bir işi kilitleyip running yapar; ikinci worker aynı işi alamaz."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """SELECT id, video_id FROM analyses WHERE status = 'queued'
-                   ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1"""
-            )
+            query = "SELECT id, video_id FROM analyses WHERE status = 'queued'"
+            params = ()
+            if analysis_id is not None:
+                query += " AND id = %s"
+                params = (analysis_id,)
+            query += " ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1"
+            cur.execute(query, params)
             analysis = cur.fetchone()
             if analysis is not None:
                 cur.execute(

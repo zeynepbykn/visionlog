@@ -54,10 +54,12 @@ Kübra, Zeynep, Fuat ve Sude dalları `integration/first-flow` dalında birleşt
 `feat/first-flow-wiring` dalındaki ayrı bağlantı, takip karelerinden bölge hesabı
 ve `restricted_entry` olay bildirimlerini üretir. Aynı dalda ayrı worker,
 başlangıç/kapanış olay kaydı, kanıt dosyası üretimi ve analiz/olay arayüzü de
-eklendi. Veritabanı ve görüntü işleme gerektirmeyen 37 backend testi, 6 frontend
-testi ve frontend derlemesi geçti. Gerçek PostgreSQL ve izinli MP4 ile uçtan uca deneme, tam takip testleri
-ve görüntü erişimi için yetki kontrolü henüz doğrulanmadı. Bu kontroller
-tamamlanmadan çalışır bütünleşik sürüm olarak `main`e alınmaz.
+eklendi. Yerel PostgreSQL, sahte kare ve JPEG kanıtını kapsayan 41 backend testi,
+6 frontend testi ve frontend derlemesi geçti. Sentetik MP4 gerçek modelle
+işlenip olaysız `completed` oldu; gerçek kişi içeren izinli bir klipte olay
+tespiti ve tarayıcı akışı henüz doğrulanmadı. Bu iki kontrol tamamlanmadan
+çalışır bütünleşik sürüm olarak `main`e alınmaz. Görüntü erişimi için yetki
+kontrolü tamamlanmadığından gerçek fabrika görüntüleriyle kullanılmaz.
 
 ## Ders kilometre taşları
 

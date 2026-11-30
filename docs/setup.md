@@ -68,8 +68,9 @@ Set-Location backend
 Worker terminalini `backend` klasöründen başlatın. Tek sıradaki işi denemek için
 `..\.venv\Scripts\python.exe -m app.worker.runner --once` kullanılabilir.
 `STORAGE_DIR=storage` değeri depo kökündeki `storage/` dizinine çözülür; API ve
-worker aynı dizini kullanır. Yerel veritabanı ve izinli MP4 ile uçtan uca çalışma
-henüz doğrulanmamıştır.
+worker aynı dizini kullanır. Yerel veritabanında sahte kişi kareleriyle olay
+ve kanıt akışı, sentetik MP4 ile gerçek modelin olaysız analiz tamamlaması
+test edildi. Gerçek kişi/ihlal klibi ve tarayıcı akışı henüz denenmedi.
 
 ## Frontend
 

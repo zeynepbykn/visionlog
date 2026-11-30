@@ -1,8 +1,9 @@
 # Frontend — ekip görevleri
 
 `feat/first-flow-wiring` dalında MP4 yükleme, bölge kaydı, analiz başlatma/durum
-sorgulama ve olay/kanıt ekranı aynı ana ekrana bağlanır. Gerçek API, veritabanı
-ve izinli MP4 ile uçtan uca kontrol henüz yapılmamıştır. Olay inceleme kararları
+sorgulama ve olay/kanıt ekranı aynı ana ekrana bağlanır. Backend API ve yerel
+PostgreSQL sahte karelerle test edildi; tarayıcı ve izinli MP4 ile uçtan uca kontrol
+henüz yapılmamıştır. Olay inceleme kararları
 sunucuya kaydedilmediği için ilgili düğmeler pasiftir.
 Raporda Node.js 22.18 planlanmıştır; kurulum bu sürümle doğrulanmalıdır.
 
