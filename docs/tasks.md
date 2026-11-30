@@ -44,8 +44,9 @@ yerel MP4 önizlemesi, bölge çizimi, video yükleme ve bölge kaydetme istekle
 bulunur. Bu dalda backend testleri (sağlık kontrolü dahil 22 test), beş frontend
 testi ve frontend derlemesi geçti. API ve veritabanı Sude'nin ayrı dalında olduğu
 için gerçek video yükleme/bölge kaydetme işlemleri henüz uçtan uca doğrulanmadı.
-Kübra'nın gerçek kare çıktısını bölge hesabına, ardından Fuat'ın olay motoruna
-bağlamak ortak entegrasyon işidir. Bu işler tamamlanmış olarak işaretlenmez.
+Kübra'nın sözleşme biçimindeki kare çıktısı PR #5 ile `integration/first-flow`
+dalına alındı. Bu çıktıyı bölge hesabına, ardından Fuat'ın olay motoruna bağlamak
+ortak entegrasyon işidir. Bu işler tamamlanmış olarak işaretlenmez.
 
 ## Ders kilometre taşları
 

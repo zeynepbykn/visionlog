@@ -12,6 +12,8 @@ kurulumu ve canlı IP kamera bağlantısı bu dönem prototipinin tamamlanmış 
 değildir; fabrika kayıtlarıyla olası pilot, gerekli izinler sağlanırsa ayrıca yapılır.
 
 `main` dalında `/health` API'si ve kişi tespiti/takibi için ilk kod bulunur.
+`integration/first-flow` dalında Kübra'nın sözleşme biçimindeki kare çıktısı ve
+performans testleri vardır. Bu dalda bölge hesabı ve olay motoru henüz birleşmemiştir.
 Bölge geometrisi, kişi sayımı, testler ve yerel MP4 önizleme/bölge çizimi
 Zeynep'in `feat/zeynep-zone-geometry` dalındadır; henüz `main`e alınmamıştır.
 Bu dalın arayüzünde video yükleme ve bölge kaydetme API istekleri de bulunur;
@@ -31,7 +33,7 @@ entegrasyon işleri kod yazmadan önce okunmalıdır.
 | `backend/app/rules/geometry.py` | Zeynep dalında bölge geometrisi ve anlık kişi sayımı — Zeynep Baykan |
 | `backend/app/rules/` içindeki olay modülleri | Zamansal kurallar ve olay oluşturma — Fuat Efe Özdemir |
 | `backend/app/api/`, `db/`, `worker/` | FastAPI, PostgreSQL, analiz işi ve kayıt API'leri — Sude Özbay |
-| `frontend/src/components/VideoZoneSetup.vue` | Zeynep dalında yerel MP4 önizleme ve bölge çizimi — Zeynep Baykan |
+| `frontend/src/components/VideoZoneSetup.vue` | Zeynep dalında MP4 önizleme, bölge çizimi, video yükleme ve bölge kaydetme istekleri — Zeynep Baykan |
 | `frontend/src/` içindeki diğer ekran ve servisler | Sunucuya yükleme/API bağlantıları — Sude ile Zeynep; olay listesi ve kanıt inceleme — Fuat |
 | `backend/tests/` | Her üyenin kendi modülü için kontrolleri; bütünleşik testler — tüm ekip |
 | `docs/` | Görev takibi, ortak kararlar, veri ve deneme kayıtları — tüm ekip |
