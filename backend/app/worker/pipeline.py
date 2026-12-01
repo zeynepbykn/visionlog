@@ -16,6 +16,7 @@ def process_video_zones(
     video_id: int,
     zones: Iterable[Mapping[str, Any]],
     on_event: Callable[[dict[str, Any], Any], None],
+    on_frame: Callable[[dict[str, Any]], None] | None = None,
 ) -> None:
     """Her kareyi bütün bölgelerde değerlendirip değişen olayları iletir.
 
@@ -41,10 +42,42 @@ def process_video_zones(
         nonlocal last_timestamp_s, last_frame
         last_timestamp_s = frame_data["timestamp_s"]
         last_frame = raw_frame
+        visual_detections = [
+            {
+                "track_id": track.get("track_id"),
+                "bbox_xyxy": track["bbox_xyxy"],
+                "in_zone": False,
+            }
+            for track in frame_data["tracks"]
+        ]
         for zone_id, polygon in prepared_zones:
             zone_result = build_zone_frame_result(frame_data, zone_id, polygon)
+            for item, state in zip(visual_detections, zone_result["track_states"], strict=True):
+                item["in_zone"] = item["in_zone"] or bool(state["in_zone"])
             for event in engine.process_frame(zone_result):
-                on_event(dict(event), raw_frame)
+                notification = dict(event)
+                if notification["ended_at_s"] is None:
+                    # Kanıt karesindeki kutuları olayla birlikte sakla; tüm kareleri depolama.
+                    notification["metadata"] = {
+                        "detections": [
+                            {
+                                "track_id": track.get("track_id"),
+                                "bbox_xyxy": track["bbox_xyxy"],
+                                "in_zone": bool(state["in_zone"]),
+                            }
+                            for track, state in zip(
+                                frame_data["tracks"], zone_result["track_states"], strict=True
+                            )
+                        ]
+                    }
+                on_event(notification, raw_frame)
+        if on_frame is not None:
+            on_frame({
+                "analysis_id": analysis_id,
+                "frame_index": frame_data["frame_index"],
+                "timestamp_s": frame_data["timestamp_s"],
+                "detections": visual_detections,
+            })
 
     tracker.analyze_video(
         video_path=video_path,

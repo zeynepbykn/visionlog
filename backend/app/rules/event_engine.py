@@ -11,6 +11,7 @@ from typing import Any, Optional
 # İleride test sonuçlarına göre güncellenebilecek varsayılan eşikler
 DEFAULT_MIN_CONSECUTIVE_FRAMES = 3
 DEFAULT_MISSING_TIMEOUT_S = 2.0
+DEFAULT_MIN_OUTSIDE_S = 0.5
 EVENT_TYPE_RESTRICTED_ENTRY = "restricted_entry"
 
 
@@ -20,6 +21,7 @@ class _TrackMemory:
     last_seen_in_zone_s: float
     consecutive_frames: int = 1
     active_event: Optional[dict[str, Any]] = None
+    outside_since_s: Optional[float] = None
 
 
 class EventEngine:
@@ -30,17 +32,21 @@ class EventEngine:
         video_id: int,
         min_consecutive_frames: int = DEFAULT_MIN_CONSECUTIVE_FRAMES,
         missing_timeout_s: float = DEFAULT_MISSING_TIMEOUT_S,
+        min_outside_s: float = DEFAULT_MIN_OUTSIDE_S,
     ) -> None:
         if min_consecutive_frames < 1:
             raise ValueError("min_consecutive_frames en az 1 olmalıdır")
         if not isfinite(missing_timeout_s) or missing_timeout_s < 0:
             raise ValueError("missing_timeout_s 0 veya daha büyük sonlu bir sayı olmalıdır")
+        if not isfinite(min_outside_s) or min_outside_s < 0:
+            raise ValueError("min_outside_s 0 veya daha büyük sonlu bir sayı olmalıdır")
 
         self.analysis_id = analysis_id
         self.organization_id = organization_id
         self.video_id = video_id
         self.min_consecutive_frames = min_consecutive_frames
         self.missing_timeout_s = float(missing_timeout_s)
+        self.min_outside_s = float(min_outside_s)
 
         self._tracks: dict[tuple[int, int], _TrackMemory] = {}
         self._events: list[dict[str, Any]] = []
@@ -89,6 +95,7 @@ class EventEngine:
                 else:
                     mem.last_seen_in_zone_s = timestamp_s
                     mem.consecutive_frames += 1
+                    mem.outside_since_s = None
 
                 if (
                     mem.active_event is None
@@ -104,10 +111,21 @@ class EventEngine:
                     self._events.append(event)
                     changed_events.append(event)
             else:
-                mem = self._tracks.pop(key, None)
-                if mem is not None and mem.active_event is not None:
-                    mem.active_event["ended_at_s"] = timestamp_s
+                mem = self._tracks.get(key)
+                if mem is None:
+                    continue
+                if mem.active_event is None:
+                    del self._tracks[key]
+                elif mem.outside_since_s is None:
+                    mem.outside_since_s = timestamp_s
+                    if self.min_outside_s == 0:
+                        mem.active_event["ended_at_s"] = timestamp_s
+                        changed_events.append(mem.active_event)
+                        del self._tracks[key]
+                elif timestamp_s - mem.outside_since_s >= self.min_outside_s:
+                    mem.active_event["ended_at_s"] = mem.outside_since_s
                     changed_events.append(mem.active_event)
+                    del self._tracks[key]
 
         # Bu karede görünmeyen (takip kaybı) kayıtları kontrol et
         keys_to_remove: list[tuple[int, int]] = []

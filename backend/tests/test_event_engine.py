@@ -60,11 +60,26 @@ def test_single_event_created_and_not_duplicated_while_inside() -> None:
     assert engine.process_frame(_frame(3, 6.5, [{"track_id": 4, "in_zone": True}])) == []
     assert len(engine.get_events()) == 1
 
-    # Bölgeden çıktığında olay kapanmalı
-    ended = engine.process_frame(_frame(4, 7.0, [{"track_id": 4, "in_zone": False}]))
+    # Kısa süreli sınır geçişi olayı bölmez; çıkış sürerse olay kapanır.
+    assert engine.process_frame(_frame(4, 7.0, [{"track_id": 4, "in_zone": False}])) == []
+    ended = engine.process_frame(_frame(5, 7.5, [{"track_id": 4, "in_zone": False}]))
     assert len(ended) == 1
     assert ended[0]["ended_at_s"] == 7.0
     assert len(engine.get_events()) == 1
+
+
+def test_short_outside_gap_does_not_create_a_second_event() -> None:
+    engine = EventEngine(analysis_id=12, organization_id=1, video_id=5)
+    for index, timestamp in enumerate([0.0, 0.04, 0.08]):
+        engine.process_frame(_frame(index, timestamp, [{"track_id": 2, "in_zone": True}]))
+    assert engine.process_frame(_frame(3, 0.12, [{"track_id": 2, "in_zone": False}])) == []
+    assert engine.process_frame(_frame(4, 0.36, [{"track_id": 2, "in_zone": True}])) == []
+    assert len(engine.get_events()) == 1
+
+    engine.process_frame(_frame(5, 1.0, [{"track_id": 2, "in_zone": False}]))
+    closed = engine.process_frame(_frame(6, 1.52, [{"track_id": 2, "in_zone": False}]))
+    assert len(closed) == 1
+    assert closed[0]["ended_at_s"] == 1.0
 
 
 def test_temporary_tracking_loss_does_not_split_event() -> None:

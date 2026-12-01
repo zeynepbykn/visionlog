@@ -52,6 +52,7 @@ def test_worker_marks_success_and_failure(monkeypatch):
 
 def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     events = []
+    saved_frames = []
     frames = []
     for index, in_zone in enumerate([True, True, True, False]):
         frames.append({
@@ -77,6 +78,15 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     )
     monkeypatch.setenv("DEFAULT_ORG_ID", "1")
 
+    class FakeFrameSink:
+        def __call__(self, frame):
+            saved_frames.append(frame)
+
+        def flush(self):
+            pass
+
+    monkeypatch.setattr(runner, "FrameSink", FakeFrameSink)
+
     runner.run_analysis(
         {"id": 12, "video_id": 5},
         tracker_factory=FakeTracker,
@@ -86,3 +96,4 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     assert len(events) == 2
     assert events[0]["ended_at_s"] is None
     assert events[1]["ended_at_s"] == 3.0
+    assert len(saved_frames) == 4

@@ -57,7 +57,19 @@ CREATE TABLE IF NOT EXISTS events (
     confidence DOUBLE PRECISION,            -- Modelin güven skoru (0.0 - 1.0)
     evidence_path TEXT,                     -- Olay anının kanıt görseli dosya yolu
     metadata JSONB,                         -- Ek teknik detaylar (kutu koordinatları vb.)
+    review_status TEXT CHECK (review_status IN ('confirmed', 'false_positive')),
+    review_note TEXT,
+    reviewed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Analizli video tekrar oynatılırken kullanılacak kare/kutu bilgileri.
+CREATE TABLE IF NOT EXISTS analysis_frames (
+    analysis_id INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
+    frame_index INTEGER NOT NULL,
+    timestamp_s DOUBLE PRECISION NOT NULL,
+    detections JSONB NOT NULL,
+    PRIMARY KEY (analysis_id, frame_index)
 );
 
 -- 5. Yabancı anahtar indeksleri (PostgreSQL dış anahtarlara otomatik indeks oluşturmaz)

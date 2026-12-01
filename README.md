@@ -2,7 +2,7 @@
 
 Bölge Tabanlı İş Güvenliği Olay Tespit ve İnceleme Platformu.
 
-## Kapsam ve mevcut durum (30 Kasım 2026)
+## Kapsam ve mevcut durum (1 Aralık 2026)
 
 Ders prototipi, kullanımına izin verilen MP4 kayıtlarını yerel ortamda analiz etmek
 için geliştirilmektedir. Planlanan ilk olay zinciri; kişi tespiti ve takibi, tanımlı
@@ -11,13 +11,12 @@ Baret ve bölgedeki kişi kapasitesi de proje kapsamındaki kurallardır. Gerçe
 kurulumu ve canlı IP kamera bağlantısı bu dönem prototipinin tamamlanmış işlevleri
 değildir; fabrika kayıtlarıyla olası pilot, gerekli izinler sağlanırsa ayrıca yapılır.
 
-`integration/first-flow` dalında takip, bölge hesabı, olay motoru, API ve
-veritabanı modülleri birleştirilmiştir. `feat/first-flow-wiring` dalı bunların
-arasına analiz worker'ını, olay/kanıt kaydını ve analiz/olay arayüz bağlantılarını
-ekler. Yerel PostgreSQL üzerinde sahte kişi kareleriyle olay ve kanıt akışı,
-sentetik MP4 ile gerçek modelin analiz işini tamamlaması test edildi. Gerçek
-kişinin yasak bölgeye girdiği izinli bir klip ve tarayıcı akışı henüz
-doğrulanmadı. Baret modeli bağlantısı,
+`integration/first-flow` dalında takip, bölge hesabı, olay motoru, API,
+veritabanı ve analiz worker'ı birleştirilmiştir. Yerel PostgreSQL'de izinli,
+kişi içeren MP4 ile video yükleme → bölge → analiz → olay → kanıt API akışı
+doğrulandı. Tarayıcıdaki uçtan uca tıklama akışı ayrıca kontrol edilmelidir.
+`feat/zone-review-ui` dalında video oynatma/çizim ayrımı, kanıtta bölge çizgisi
+ve yerel olay değerlendirme kaydı hazırlanmıştır. Baret modeli bağlantısı,
 kullanıcı yetkilendirmesi ve gerçek görüntüler için güvenli erişim de açıktır.
 [Ortak veri sözleşmesindeki](docs/contracts.md) alan adları ve açık
 entegrasyon işleri kod yazmadan önce okunmalıdır.
@@ -48,3 +47,9 @@ takvimindedir. Haftalık geliştirme adımları [görev listesinde](docs/tasks.m
 tutulur.
 
 Video dosyaları, veri kümeleri, model ağırlıkları ve gerçek şifreler Git'e eklenmez.
+
+Mevcut yerel veritabanında olay değerlendirme alanları için
+`backend/app/db/migrations/001_event_review.sql`, analizli video kareleri için
+`backend/app/db/migrations/002_analysis_frames.sql` bir kez uygulanır. Yeni kurulumda
+bu alanlar ve tablo `backend/app/db/schema.sql` içinde bulunur. Değerlendirme API'si
+henüz kullanıcı hesabı ve yetki kontrolü içermez; yalnızca yerel denemede kullanılır.

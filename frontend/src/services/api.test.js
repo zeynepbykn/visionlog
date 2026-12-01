@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createZone, getAnalysis, startAnalysis, uploadVideo } from './api.js'
+import { fetchAnalysisFrames } from './eventsApi.js'
 
 test('video yükleme API sözleşmesindeki file alanını kullanır', async () => {
   const originalFetch = globalThis.fetch
@@ -52,6 +53,30 @@ test('analiz başlatma ve durum sorgusu ortak API biçimini kullanır', async ()
     assert.equal(requests[0][1].method, 'POST')
     assert.deepEqual(JSON.parse(requests[0][1].body), { video_id: 5 })
     assert.equal(requests[1][0], '/api/analyses/12')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('sırada kalan analiz yeni başlatmayı engellerse worker uyarısı verir', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: 'Aktif analiz var' }), { status: 409 })
+  try {
+    await assert.rejects(startAnalysis(5), /Worker terminalinin açık/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('analizli video kareleri zaman ve kutularla alınır', async () => {
+  const originalFetch = globalThis.fetch
+  const frames = [{ frame_index: 0, timestamp_s: 0, detections: [{ track_id: 2, in_zone: true }] }]
+  globalThis.fetch = async url => {
+    assert.equal(url, '/api/analyses/12/frames')
+    return new Response(JSON.stringify(frames), { status: 200 })
+  }
+  try {
+    assert.deepEqual(await fetchAnalysisFrames(12), frames)
   } finally {
     globalThis.fetch = originalFetch
   }

@@ -21,3 +21,25 @@ export async function fetchAnalysisEvents(analysisId) {
 export function getEventEvidenceUrl(eventId) {
   return `/api/events/${encodeURIComponent(eventId)}/evidence`
 }
+
+export async function fetchVideoZones(videoId) {
+  const response = await fetch(`/api/videos/${encodeURIComponent(videoId)}/zones`)
+  if (!response.ok) throw new Error(`Bölge alınamadı (HTTP ${response.status}).`)
+  return response.json()
+}
+
+export async function fetchAnalysisFrames(analysisId) {
+  const response = await fetch(`/api/analyses/${encodeURIComponent(analysisId)}/frames`)
+  if (!response.ok) throw new Error(`Analizli video kareleri alınamadı (HTTP ${response.status}).`)
+  return response.json()
+}
+
+export async function saveEventReview(eventId, decision, note) {
+  const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/review`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, note }),
+  })
+  if (!response.ok) throw new Error(`Değerlendirme kaydedilemedi (HTTP ${response.status}).`)
+  return response.json()
+}

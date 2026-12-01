@@ -4,6 +4,7 @@ import { checkHealth, getAnalysis, startAnalysis } from './services/api.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
 import EventEvidencePanel from './components/EventEvidencePanel.vue'
+import { fetchAnalysisFrames } from './services/eventsApi.js'
 
 const status = ref('Henüz kontrol edilmedi.')
 const checking = ref(false)
@@ -15,6 +16,7 @@ const analysisError = ref('')
 const starting = ref(false)
 const selectedEvent = ref(null)
 const eventsRefreshToken = ref(0)
+const videoZoneSetup = ref(null)
 let pollTimer = null
 let polling = false
 
@@ -59,9 +61,19 @@ async function refreshAnalysis() {
     if (analysisId.value !== currentAnalysisId) return
     analysisStatus.value = analysis.status
     analysisError.value = analysis.error_message || ''
+    // Worker olay kaydını analiz sürerken de yazabilir; listeyi her durum sorgusunda yenile.
+    eventsRefreshToken.value += 1
     if (['completed', 'failed', 'cancelled'].includes(analysis.status)) {
       stopPolling()
-      eventsRefreshToken.value += 1
+      if (analysis.status === 'completed') {
+        try {
+          const frames = await fetchAnalysisFrames(currentAnalysisId)
+          if (analysisId.value !== currentAnalysisId) return
+          await videoZoneSetup.value?.playAnalyzedVideo(frames)
+        } catch (error) {
+          if (analysisId.value === currentAnalysisId) analysisError.value = error.message
+        }
+      }
     }
   } catch (error) {
     if (analysisId.value !== currentAnalysisId) return
@@ -85,6 +97,7 @@ async function startSelectedAnalysis() {
     analysisStatus.value = analysis.status
     stopPolling()
     pollTimer = setInterval(refreshAnalysis, 2000)
+    await videoZoneSetup.value?.playPreview()
   } catch (error) {
     if (uploadedVideoId.value !== currentVideoId) return
     analysisError.value = error.message
@@ -117,6 +130,7 @@ onBeforeUnmount(stopPolling)
     </button>
     <p role="status">{{ status }}</p>
     <VideoZoneSetup
+      ref="videoZoneSetup"
       @video-selected="resetForNewVideo"
       @video-uploaded="videoUploaded"
       @zone-saved="zoneSaved"
@@ -134,6 +148,10 @@ onBeforeUnmount(stopPolling)
       <p v-if="analysisId !== null" role="status">
         Analiz #{{ analysisId }}: {{ statusLabels[analysisStatus] || analysisStatus }}
       </p>
+      <p v-if="['queued', 'running'].includes(analysisStatus)">
+        Tespit edilen olaylar geldikçe listelenir. Önizleme videosunun bitmesi analizin bittiği anlamına gelmez;
+        sunucudaki işlem tamamlanana kadar bekleyin.
+      </p>
       <p v-if="analysisError" role="alert">{{ analysisError }}</p>
     </section>
 
@@ -143,6 +161,6 @@ onBeforeUnmount(stopPolling)
       :refresh-token="eventsRefreshToken"
       @select-event="selectedEvent = $event"
     />
-    <EventEvidencePanel :event="selectedEvent" :can-review="false" />
+    <EventEvidencePanel :event="selectedEvent" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
   </main>
 </template>

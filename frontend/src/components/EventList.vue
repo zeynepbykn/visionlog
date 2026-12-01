@@ -49,28 +49,38 @@ function formatTime(seconds) {
   return `${Number(seconds).toFixed(1)} sn`
 }
 
-async function loadEvents() {
+let requestSequence = 0
+
+async function loadEvents(silent = false) {
+  const request = ++requestSequence
   if (!props.analysisId) {
     events.value = []
     errorMessage.value = ''
+    loading.value = false
     return
   }
 
-  loading.value = true
-  errorMessage.value = ''
+  if (!silent) loading.value = true
 
   try {
     const data = await fetchAnalysisEvents(props.analysisId)
+    if (request !== requestSequence) return
     events.value = Array.isArray(data) ? data : []
+    errorMessage.value = ''
   } catch (error) {
-    events.value = []
+    if (request !== requestSequence) return
     errorMessage.value = error instanceof Error ? error.message : 'Sunucuya erişilemedi.'
   } finally {
-    loading.value = false
+    if (request === requestSequence) loading.value = false
   }
 }
 
-watch(() => [props.analysisId, props.refreshToken], loadEvents, { immediate: true })
+watch(() => props.analysisId, () => {
+  events.value = []
+  errorMessage.value = ''
+  loadEvents()
+}, { immediate: true })
+watch(() => props.refreshToken, () => loadEvents(true))
 </script>
 
 <template>
@@ -85,7 +95,7 @@ watch(() => [props.analysisId, props.refreshToken], loadEvents, { immediate: tru
             {{ formatEventType(type) }}
           </option>
         </select>
-        <button type="button" :disabled="loading || !analysisId" @click="loadEvents">
+        <button type="button" :disabled="loading || !analysisId" @click="loadEvents()">
           Yenile
         </button>
       </div>
@@ -110,6 +120,7 @@ watch(() => [props.analysisId, props.refreshToken], loadEvents, { immediate: tru
           <th scope="col">Başlangıç</th>
           <th scope="col">Bitiş</th>
           <th scope="col">Durum</th>
+          <th scope="col">Değerlendirme</th>
           <th scope="col">İşlem</th>
         </tr>
       </thead>
@@ -129,6 +140,7 @@ watch(() => [props.analysisId, props.refreshToken], loadEvents, { immediate: tru
               {{ item.ended_at_s === null || item.ended_at_s === undefined ? 'Devam Ediyor' : 'Tamamlandı' }}
             </span>
           </td>
+          <td>{{ item.review_status === 'confirmed' ? 'Doğrulandı' : item.review_status === 'false_positive' ? 'Yanlış Alarm' : 'Bekliyor' }}</td>
           <td>
             <button type="button" @click="emit('select-event', item)">
               İncele

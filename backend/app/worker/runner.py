@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from app.config import get_storage_dir
 from app.db.database import get_connection
@@ -88,13 +89,14 @@ def _create_event(event: dict[str, Any], evidence_path: Path) -> int:
             cur.execute(
                 """INSERT INTO events
                    (organization_id, analysis_id, video_id, zone_id, track_id,
-                    event_type, started_at_s, ended_at_s, evidence_timestamp_s, evidence_path)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, %s, %s)
+                    event_type, started_at_s, ended_at_s, evidence_timestamp_s, evidence_path, metadata)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, %s, %s, %s)
                    RETURNING id""",
                 (
                     event["organization_id"], event["analysis_id"], event["video_id"],
                     event["zone_id"], event["track_id"], event["event_type"],
                     event["started_at_s"], event["evidence_timestamp_s"], str(evidence_path),
+                    Jsonb(event.get("metadata", {})),
                 ),
             )
             event_id = cur.fetchone()[0]
@@ -136,6 +138,36 @@ class EventSink:
             _close_event(event_id, event["ended_at_s"])
 
 
+class FrameSink:
+    """Analizli video için kutuları küçük gruplar halinde veritabanına yazar."""
+
+    def __init__(self) -> None:
+        self._pending: list[dict[str, Any]] = []
+
+    def __call__(self, frame: dict[str, Any]) -> None:
+        self._pending.append(frame)
+        if len(self._pending) >= 50:
+            self.flush()
+
+    def flush(self) -> None:
+        if not self._pending:
+            return
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.executemany(
+                    """INSERT INTO analysis_frames (analysis_id, frame_index, timestamp_s, detections)
+                       VALUES (%s, %s, %s, %s)
+                       ON CONFLICT (analysis_id, frame_index) DO UPDATE
+                       SET timestamp_s = EXCLUDED.timestamp_s, detections = EXCLUDED.detections""",
+                    [
+                        (item["analysis_id"], item["frame_index"], item["timestamp_s"], Jsonb(item["detections"]))
+                        for item in self._pending
+                    ],
+                )
+            conn.commit()
+        self._pending.clear()
+
+
 def run_analysis(analysis: dict[str, int], tracker_factory: Any = None, on_event: Any = None) -> None:
     video_path, zones = load_video_and_zones(analysis["video_id"])
     organization_id = int(os.getenv("DEFAULT_ORG_ID", "1"))
@@ -144,15 +176,20 @@ def run_analysis(analysis: dict[str, int], tracker_factory: Any = None, on_event
 
         tracker_factory = PersonTracker
     tracker = tracker_factory()
-    process_video_zones(
-        tracker,
-        video_path=video_path,
-        analysis_id=analysis["id"],
-        organization_id=organization_id,
-        video_id=analysis["video_id"],
-        zones=zones,
-        on_event=on_event if on_event is not None else EventSink(),
-    )
+    frames = FrameSink()
+    try:
+        process_video_zones(
+            tracker,
+            video_path=video_path,
+            analysis_id=analysis["id"],
+            organization_id=organization_id,
+            video_id=analysis["video_id"],
+            zones=zones,
+            on_event=on_event if on_event is not None else EventSink(),
+            on_frame=frames,
+        )
+    finally:
+        frames.flush()
 
 
 def run_once() -> bool:
