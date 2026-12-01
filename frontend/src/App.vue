@@ -60,9 +60,10 @@ async function refreshAnalysis() {
     if (analysisId.value !== currentAnalysisId) return
     analysisStatus.value = analysis.status
     analysisError.value = analysis.error_message || ''
+    // Worker olay kaydını analiz sürerken de yazabilir; listeyi her durum sorgusunda yenile.
+    eventsRefreshToken.value += 1
     if (['completed', 'failed', 'cancelled'].includes(analysis.status)) {
       stopPolling()
-      eventsRefreshToken.value += 1
     }
   } catch (error) {
     if (analysisId.value !== currentAnalysisId) return
@@ -136,6 +137,9 @@ onBeforeUnmount(stopPolling)
       </button>
       <p v-if="analysisId !== null" role="status">
         Analiz #{{ analysisId }}: {{ statusLabels[analysisStatus] || analysisStatus }}
+      </p>
+      <p v-if="['queued', 'running'].includes(analysisStatus)">
+        Tespit edilen olaylar analiz sürerken listelenir. Video önizlemesi sunucudaki işlemle eşzamanlı değildir.
       </p>
       <p v-if="analysisError" role="alert">{{ analysisError }}</p>
     </section>
