@@ -4,6 +4,9 @@ from pathlib import Path
 
 import numpy as np
 from fastapi.testclient import TestClient
+import pytest
+
+from app.auth import require_user
 from psycopg.rows import dict_row
 
 from app.db.database import get_connection
@@ -12,6 +15,13 @@ from app.worker import runner
 
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def existing_flow_user():
+    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": "business_admin"}
+    yield
+    app.dependency_overrides.pop(require_user, None)
 
 
 class FakeTracker:

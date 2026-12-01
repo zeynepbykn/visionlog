@@ -74,6 +74,19 @@ test edildi. Gerçek kişi/ihlal klibi ve tarayıcı akışı henüz denenmedi.
 
 ## Frontend
 
+Mevcut `visionlog_dev` veritabanına kullanıcı tablolarını bir kez ekleyin:
+
+```powershell
+Set-Location backend
+psql -U postgres -d visionlog_dev -f app/db/migrations/003_user_login.sql
+..\.venv\Scripts\python.exe scripts/create_user.py --email kisi@visionlog.local --name "Ad Soyad" --role business_admin
+```
+
+Yeni kullanıcı komutunda parola terminalde gizli olarak istenir. Tamamen yeni
+veritabanında `app/db/schema.sql` kullanıldıysa ayrıca geçiş çalıştırmaya gerek yoktur.
+Giriş ekranı ve API aynı yerel veritabanına bağlanır. Gerçek fabrika verileri için
+işletme bazında veri ayrımı ve ek erişim denetimleri tamamlanmalıdır.
+
 Node.js 22.18 hazır olduğunda depo kökündeki PowerShell terminalinden:
 
 ```powershell

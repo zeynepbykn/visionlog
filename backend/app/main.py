@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.analyses import router as analyses_router
+from app.api.auth import router as auth_router
 from app.api.videos import router as videos_router
 from app.api.zones import router as zones_router
 
@@ -29,6 +30,7 @@ app.add_middleware(
 app.include_router(videos_router)
 app.include_router(zones_router)
 app.include_router(analyses_router)
+app.include_router(auth_router)
 
 
 @app.get("/health", tags=["system"])

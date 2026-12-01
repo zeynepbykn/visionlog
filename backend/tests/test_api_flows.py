@@ -2,11 +2,21 @@
 
 from pathlib import Path
 from fastapi.testclient import TestClient
+import pytest
 
+from app.auth import require_user
 from app.db.database import get_connection
 from app.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def existing_api_contract_user():
+    # Bu eski sözleşme testleri API davranışını doğrular; giriş ayrı test edilir.
+    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": "business_admin"}
+    yield
+    app.dependency_overrides.pop(require_user, None)
 
 
 def test_video_zone_analysis_contract_flow():

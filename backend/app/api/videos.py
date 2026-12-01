@@ -4,22 +4,23 @@ import shutil
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 
 from app.config import get_storage_dir
 from app.db.database import get_connection
+from app.auth import require_editor, require_user
 from app.schemas.video import VideoResponse
 
-router = APIRouter(prefix="/api/videos", tags=["videos"])
+router = APIRouter(prefix="/api/videos", tags=["videos"], dependencies=[Depends(require_user)])
 
 # API ve worker aynı depolama dizinini kullanır.
 STORAGE_DIR = get_storage_dir()
 VIDEOS_DIR = STORAGE_DIR / "videos"
 
 
-@router.post("", response_model=VideoResponse, status_code=201)
+@router.post("", response_model=VideoResponse, status_code=201, dependencies=[Depends(require_editor)])
 def upload_video(file: UploadFile = File(...)):
     """Yeni video yükler, storage/videos/ klasörüne kaydeder ve DB'ye yazar."""
     if not file.filename:

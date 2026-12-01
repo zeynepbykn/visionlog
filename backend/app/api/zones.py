@@ -1,17 +1,18 @@
 """Bölge (Zone) ekleme ve listeleme endpoint'leri (/api/videos/{video_id}/zones)."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.db.database import get_connection
+from app.auth import require_editor, require_user
 from app.schemas.zone import ZoneCreate, ZoneResponse
 
 # Bölgeler her zaman belirli bir videoya bağlı olduğu için prefix bu şekilde tanımlanır
-router = APIRouter(prefix="/api/videos/{video_id}/zones", tags=["zones"])
+router = APIRouter(prefix="/api/videos/{video_id}/zones", tags=["zones"], dependencies=[Depends(require_user)])
 
 
-@router.post("", response_model=ZoneResponse, status_code=201)
+@router.post("", response_model=ZoneResponse, status_code=201, dependencies=[Depends(require_editor)])
 def create_zone(video_id: int, payload: ZoneCreate):
     """Belirtilen videoya yeni bir izleme/yasaklı bölge ekler."""
     with get_connection() as conn:

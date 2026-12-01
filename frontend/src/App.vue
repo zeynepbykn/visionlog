@@ -1,5 +1,7 @@
 <script setup>
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { getCurrentUser, logout } from './services/authApi.js'
+import LoginScreen from './components/LoginScreen.vue'
 import { checkHealth, getAnalysis, startAnalysis } from './services/api.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
@@ -7,6 +9,25 @@ import EventEvidencePanel from './components/EventEvidencePanel.vue'
 import { fetchAnalysisFrames } from './services/eventsApi.js'
 
 const status = ref('Henüz kontrol edilmedi.')
+const currentUser = ref(null)
+const checkingSession = ref(true)
+const logoutError = ref('')
+const canReview = () => ['platform_admin', 'business_admin', 'event_reviewer'].includes(currentUser.value?.role)
+
+onMounted(async () => {
+  try { currentUser.value = await getCurrentUser() }
+  catch { currentUser.value = null }
+  finally { checkingSession.value = false }
+})
+
+async function signOut() {
+  logoutError.value = ''
+  try {
+    await logout()
+    resetForNewVideo()
+    currentUser.value = null
+  } catch (error) { logoutError.value = error.message }
+}
 const checking = ref(false)
 const uploadedVideoId = ref(null)
 const savedZoneId = ref(null)
@@ -122,8 +143,12 @@ onBeforeUnmount(stopPolling)
 </script>
 
 <template>
-  <main>
+  <main v-if="checkingSession"><p role="status">Oturum kontrol ediliyor…</p></main>
+  <LoginScreen v-else-if="!currentUser" @authenticated="currentUser = $event" />
+  <main v-else>
     <h1>VisionLog</h1>
+    <p>{{ currentUser.name }} · {{ currentUser.email }} <button type="button" @click="signOut">Çıkış yap</button></p>
+    <p v-if="logoutError" role="alert">{{ logoutError }}</p>
     <p>Video yükleyip bölge kaydettikten sonra yasak bölge analizini başlatabilirsiniz.</p>
     <button type="button" :disabled="checking" @click="checkBackend">
       {{ checking ? 'Kontrol ediliyor…' : 'Backend bağlantısını kontrol et' }}
@@ -161,6 +186,6 @@ onBeforeUnmount(stopPolling)
       :refresh-token="eventsRefreshToken"
       @select-event="selectedEvent = $event"
     />
-    <EventEvidencePanel :event="selectedEvent" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
+    <EventEvidencePanel :event="selectedEvent" :can-review="canReview()" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
   </main>
 </template>

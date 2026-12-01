@@ -2,17 +2,18 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 
 from app.db.database import get_connection
+from app.auth import require_editor, require_reviewer, require_user
 from app.schemas.analysis import AnalysisCreate, AnalysisResponse, EventResponse, EventReview
 
-router = APIRouter(prefix="/api", tags=["analyses"])
+router = APIRouter(prefix="/api", tags=["analyses"], dependencies=[Depends(require_user)])
 
 
-@router.post("/analyses", response_model=AnalysisResponse, status_code=201)
+@router.post("/analyses", response_model=AnalysisResponse, status_code=201, dependencies=[Depends(require_editor)])
 def create_analysis(payload: AnalysisCreate):
     """Belirtilen video için 'queued' durumunda yeni analiz işi açar."""
     with get_connection() as conn:
@@ -112,7 +113,7 @@ def list_analysis_frames(analysis_id: int):
 
 
 @router.put("/events/{event_id}/review", response_model=EventResponse, tags=["events"])
-def review_event(event_id: int, payload: EventReview):
+def review_event(event_id: int, payload: EventReview, user: dict = Depends(require_reviewer)):
     """Yerel prototipte olayın değerlendirmesini kaydeder veya günceller."""
     note = payload.note.strip()
     if len(note) > 1000:

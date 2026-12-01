@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { fetchVideoZones, getEventEvidenceUrl, saveEventReview } from '../services/eventsApi'
 
 const props = defineProps({
+  canReview: { type: Boolean, default: false },
   event: {
     type: Object,
     default: null,
@@ -30,7 +31,7 @@ function formatTime(seconds) {
 }
 
 async function submitDecision(nextDecision) {
-  if (!props.event || savingReview.value) return
+  if (!props.event || savingReview.value || !props.canReview) return
   const eventId = props.event.id
   savingReview.value = true
   statusMessage.value = ''
@@ -162,7 +163,7 @@ watch(
             id="review-note"
             v-model="note"
             rows="3"
-            :disabled="savingReview"
+            :disabled="savingReview || !canReview"
             maxlength="1000"
             placeholder="Kısa değerlendirme notu..."
           />
@@ -170,14 +171,14 @@ watch(
           <div class="review-actions">
             <button
               type="button"
-              :disabled="savingReview"
+              :disabled="savingReview || !canReview"
               @click="submitDecision('confirmed')"
             >
               Doğrulandı
             </button>
             <button
               type="button"
-              :disabled="savingReview"
+              :disabled="savingReview || !canReview"
               @click="submitDecision('false_positive')"
             >
               Yanlış Alarm
@@ -185,7 +186,8 @@ watch(
           </div>
 
           <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
-          <p class="caption">Bu seçim yerel prototipte kaydedilir; kullanıcı hesabı henüz bağlı değildir.</p>
+          <p v-if="!canReview" class="caption">Bu hesap olay değerlendiremez.</p>
+          <p v-else class="caption">Değerlendirme yerel veritabanına kaydedilir.</p>
         </div>
       </div>
     </div>
