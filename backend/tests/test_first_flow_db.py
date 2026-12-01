@@ -75,6 +75,9 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
         assert (event["zone_id"], event["track_id"], event["started_at_s"], event["ended_at_s"]) == (
             zone.json()["id"], 4, 0.0, 3.0,
         )
+        assert event["metadata"]["detections"][0] == {
+            "track_id": 4, "bbox_xyxy": [0.2, 0.2, 0.4, 0.8], "in_zone": True,
+        }
         evidence = client.get(f"/api/events/{event['id']}/evidence")
         assert evidence.status_code == 200
         assert evidence.headers["content-type"] == "image/jpeg"

@@ -91,17 +91,41 @@ watch(
             :alt="`Olay #${event.id} kanıt görüntüsü`"
             @error="imageError = true"
           />
-          <svg v-if="zone?.points?.length >= 3" class="evidence-zone" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+          <svg v-if="zone?.points?.length >= 3 || event.metadata?.detections?.length" class="evidence-zone" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
             <polygon
+              v-if="zone?.points?.length >= 3"
               :points="zone.points.map(([x, y]) => `${x},${y}`).join(' ')"
               fill="rgba(255, 190, 0, 0.22)"
               stroke="#ff8a00"
               stroke-width="0.005"
             />
+            <g v-for="(person, index) in event.metadata?.detections || []" :key="index">
+              <rect
+                :x="person.bbox_xyxy[0]"
+                :y="person.bbox_xyxy[1]"
+                :width="person.bbox_xyxy[2] - person.bbox_xyxy[0]"
+                :height="person.bbox_xyxy[3] - person.bbox_xyxy[1]"
+                fill="none"
+                :stroke="person.in_zone ? '#dc2626' : '#16a34a'"
+                stroke-width="0.004"
+              />
+              <text
+                :x="person.bbox_xyxy[0]"
+                :y="Math.max(0.025, person.bbox_xyxy[1] - 0.006)"
+                :fill="person.in_zone ? '#dc2626' : '#16a34a'"
+                font-size="0.024"
+                font-weight="bold"
+                stroke="white"
+                stroke-width="0.003"
+                paint-order="stroke"
+              >ID {{ person.track_id ?? '?' }}</text>
+            </g>
           </svg>
         </div>
         <p v-if="zone" class="caption">Turuncu çizgi: {{ zone.name }} bölgesi.</p>
         <p v-else-if="zoneError" class="caption" role="status">{{ zoneError }}</p>
+        <p v-if="event.metadata?.detections?.length" class="caption">Kırmızı kutu: çizilen bölgede. Yeşil kutu: bu bölgenin dışında; başka açıdan güvenli olduğu anlamına gelmez.</p>
+        <p v-else class="caption">Bu olayın kanıt karesi için kişi kutuları kaydedilmemiş.</p>
         <p class="caption">
           Kanıt zamanı: {{ formatTime(event.evidence_timestamp_s) }}
         </p>

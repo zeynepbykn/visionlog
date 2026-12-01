@@ -93,6 +93,10 @@ içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı de
 `started_at_s`, `ended_at_s` (devam ediyorsa `null`), `evidence_timestamp_s`
 ve sunucu içindeki `evidence_path` bulunur. Geliştirme aşamasındaki geçici
 işletme kimliği kullanıcı yetkilendirmesi yerine geçmez.
+Yeni olayların `metadata.detections` alanı yalnızca kanıt karesindeki
+`track_id`, normalize `bbox_xyxy` ve `in_zone` değerlerini taşır. Kanıt ekranı
+bu verilerden kutuları çizer; bütün video kareleri depolanmaz. `in_zone=false`,
+kişinin yalnızca ilgili çizilmiş bölgenin dışında olduğunu belirtir.
 Kapasite olayı bölge düzeyinde olduğundan `track_id` boş olabilir. İşletme
 ilişkisi olayın kaydından inceleme ekranına kadar korunmalıdır.
 

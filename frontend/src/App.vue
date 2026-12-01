@@ -139,7 +139,8 @@ onBeforeUnmount(stopPolling)
         Analiz #{{ analysisId }}: {{ statusLabels[analysisStatus] || analysisStatus }}
       </p>
       <p v-if="['queued', 'running'].includes(analysisStatus)">
-        Tespit edilen olaylar analiz sürerken listelenir. Video önizlemesi sunucudaki işlemle eşzamanlı değildir.
+        Tespit edilen olaylar geldikçe listelenir. Önizleme videosunun bitmesi analizin bittiği anlamına gelmez;
+        sunucudaki işlem tamamlanana kadar bekleyin.
       </p>
       <p v-if="analysisError" role="alert">{{ analysisError }}</p>
     </section>

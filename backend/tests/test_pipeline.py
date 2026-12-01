@@ -51,6 +51,9 @@ def test_tracker_zone_and_event_flow_preserves_start_and_close_notifications():
     assert started["started_at_s"] == 0.0
     assert started["ended_at_s"] is None
     assert start_frame == "ham-kare-2"
+    assert started["metadata"]["detections"] == [
+        {"track_id": 4, "bbox_xyxy": [0.2, 0.2, 0.4, 0.8], "in_zone": True}
+    ]
     assert closed["started_at_s"] == 0.0
     assert closed["ended_at_s"] == 3.0
     assert close_frame == "ham-kare-3"

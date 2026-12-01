@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from app.config import get_storage_dir
 from app.db.database import get_connection
@@ -88,13 +89,14 @@ def _create_event(event: dict[str, Any], evidence_path: Path) -> int:
             cur.execute(
                 """INSERT INTO events
                    (organization_id, analysis_id, video_id, zone_id, track_id,
-                    event_type, started_at_s, ended_at_s, evidence_timestamp_s, evidence_path)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, %s, %s)
+                    event_type, started_at_s, ended_at_s, evidence_timestamp_s, evidence_path, metadata)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, %s, %s, %s)
                    RETURNING id""",
                 (
                     event["organization_id"], event["analysis_id"], event["video_id"],
                     event["zone_id"], event["track_id"], event["event_type"],
                     event["started_at_s"], event["evidence_timestamp_s"], str(evidence_path),
+                    Jsonb(event.get("metadata", {})),
                 ),
             )
             event_id = cur.fetchone()[0]

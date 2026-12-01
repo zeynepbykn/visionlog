@@ -44,7 +44,22 @@ def process_video_zones(
         for zone_id, polygon in prepared_zones:
             zone_result = build_zone_frame_result(frame_data, zone_id, polygon)
             for event in engine.process_frame(zone_result):
-                on_event(dict(event), raw_frame)
+                notification = dict(event)
+                if notification["ended_at_s"] is None:
+                    # Kanıt karesindeki kutuları olayla birlikte sakla; tüm kareleri depolama.
+                    notification["metadata"] = {
+                        "detections": [
+                            {
+                                "track_id": track.get("track_id"),
+                                "bbox_xyxy": track["bbox_xyxy"],
+                                "in_zone": bool(state["in_zone"]),
+                            }
+                            for track, state in zip(
+                                frame_data["tracks"], zone_result["track_states"], strict=True
+                            )
+                        ]
+                    }
+                on_event(notification, raw_frame)
 
     tracker.analyze_video(
         video_path=video_path,
