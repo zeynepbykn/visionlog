@@ -110,6 +110,7 @@ watch(() => [props.analysisId, props.refreshToken], loadEvents, { immediate: tru
           <th scope="col">Başlangıç</th>
           <th scope="col">Bitiş</th>
           <th scope="col">Durum</th>
+          <th scope="col">Değerlendirme</th>
           <th scope="col">İşlem</th>
         </tr>
       </thead>
@@ -129,6 +130,7 @@ watch(() => [props.analysisId, props.refreshToken], loadEvents, { immediate: tru
               {{ item.ended_at_s === null || item.ended_at_s === undefined ? 'Devam Ediyor' : 'Tamamlandı' }}
             </span>
           </td>
+          <td>{{ item.review_status === 'confirmed' ? 'Doğrulandı' : item.review_status === 'false_positive' ? 'Yanlış Alarm' : 'Bekliyor' }}</td>
           <td>
             <button type="button" @click="emit('select-event', item)">
               İncele

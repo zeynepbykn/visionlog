@@ -57,6 +57,9 @@ CREATE TABLE IF NOT EXISTS events (
     confidence DOUBLE PRECISION,            -- Modelin güven skoru (0.0 - 1.0)
     evidence_path TEXT,                     -- Olay anının kanıt görseli dosya yolu
     metadata JSONB,                         -- Ek teknik detaylar (kutu koordinatları vb.)
+    review_status TEXT CHECK (review_status IN ('confirmed', 'false_positive')),
+    review_note TEXT,
+    reviewed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

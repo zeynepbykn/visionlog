@@ -143,6 +143,6 @@ onBeforeUnmount(stopPolling)
       :refresh-token="eventsRefreshToken"
       @select-event="selectedEvent = $event"
     />
-    <EventEvidencePanel :event="selectedEvent" :can-review="false" />
+    <EventEvidencePanel :event="selectedEvent" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
   </main>
 </template>

@@ -15,6 +15,9 @@ const uploading = ref(false)
 const saving = ref(false)
 const zoneName = ref('')
 const points = ref([])
+const shape = ref('rectangle')
+const rectangleStart = ref(null)
+const drawing = ref(true)
 const message = ref('Önizleme için bir MP4 dosyası seçin.')
 
 function updatePoints(nextPoints) {
@@ -41,8 +44,10 @@ function selectVideo(event) {
   uploadedVideoId.value = null
   savedZoneId.value = null
   zoneName.value = ''
+  rectangleStart.value = null
+  drawing.value = true
   updatePoints([])
-  message.value = 'Video hazırlanıyor. Görüntü açılınca bölgenin köşelerine tıklayın.'
+  message.value = 'Video açılınca bölgenin karşılıklı iki köşesine tıklayın.'
   emit('video-selected', file)
   event.target.value = ''
 }
@@ -94,7 +99,7 @@ async function saveZone() {
 }
 
 function addPoint(event) {
-  if (!videoReady.value || saving.value) return
+  if (!videoReady.value || saving.value || !drawing.value || savedZoneId.value !== null) return
 
   const bounds = event.currentTarget.getBoundingClientRect()
   if (!bounds.width || !bounds.height) return
@@ -104,6 +109,27 @@ function addPoint(event) {
   const rawY = (event.clientY - bounds.top) / bounds.height
   const x = Number(Math.min(1, Math.max(0, rawX)).toFixed(4))
   const y = Number(Math.min(1, Math.max(0, rawY)).toFixed(4))
+  if (shape.value === 'rectangle') {
+    if (!rectangleStart.value) {
+      rectangleStart.value = [x, y]
+      updatePoints([])
+      message.value = 'İlk köşe seçildi. Şimdi karşı köşeye tıklayın.'
+      return
+    }
+    const [startX, startY] = rectangleStart.value
+    rectangleStart.value = null
+    if (startX === x || startY === y) {
+      message.value = 'Bölgenin genişliği ve yüksekliği sıfırdan büyük olmalı; yeniden başlayın.'
+      return
+    }
+    const left = Math.min(startX, x)
+    const right = Math.max(startX, x)
+    const top = Math.min(startY, y)
+    const bottom = Math.max(startY, y)
+    updatePoints([[left, top], [right, top], [right, bottom], [left, bottom]])
+    message.value = 'Dikdörtgen hazır. Adını yazıp bölgeyi kaydedin.'
+    return
+  }
   if (points.value.some(([px, py]) => px === x && py === y)) {
     message.value = 'Bu köşe zaten seçildi; başka bir konum seçin.'
     return
@@ -117,8 +143,14 @@ function addPoint(event) {
 }
 
 function clearPoints() {
+  rectangleStart.value = null
   updatePoints([])
-  message.value = 'Bölge temizlendi. Yeni köşeler seçebilirsiniz.'
+  message.value = 'Bölge temizlendi. Yeniden çizebilirsiniz.'
+}
+
+function changeShape(event) {
+  shape.value = event.target.value
+  clearPoints()
 }
 
 onBeforeUnmount(() => {
@@ -129,7 +161,7 @@ onBeforeUnmount(() => {
 <template>
   <section aria-labelledby="zone-title">
     <h2 id="zone-title">Video seç ve bölge çiz</h2>
-    <p>Video seçildiğinde önce yerel olarak önizlenir. Sunucuya yüklemek için ayrıca düğmeye basın.</p>
+    <p>Video seçildiğinde yerel önizleme açılır. Oynatmak için çizim modunu kapatın; analiz sunucuda ayrıca çalışır.</p>
 
     <label for="video-file">MP4 video</label>
     <input id="video-file" type="file" accept=".mp4,video/mp4" :disabled="uploading || saving" @change="selectVideo" />
@@ -140,17 +172,28 @@ onBeforeUnmount(() => {
 
     <div v-if="videoUrl" class="preview">
       <p>{{ videoName }}</p>
+      <label for="shape-mode">Bölge şekli</label>
+      <select id="shape-mode" :value="shape" :disabled="savedZoneId !== null" @change="changeShape">
+        <option value="rectangle">Dikdörtgen (iki köşe)</option>
+        <option value="polygon">Çokgen (köşeleri sırayla seç)</option>
+      </select>
+      <button type="button" @click="drawing = !drawing">
+        {{ drawing ? 'Videoyu oynat / durdur' : 'Bölge çizmeye dön' }}
+      </button>
+      <p>{{ drawing ? (shape === 'rectangle' ? 'Bölgenin karşılıklı iki köşesine tıklayın.' : 'Köşeleri sırayla seçin; son köşe ilkine otomatik bağlanır.') : 'Oynatma denetimleri açık. Çizime dönmek için düğmeye basın.' }}</p>
       <div class="video-frame">
         <video
           :src="videoUrl"
           preload="metadata"
           muted
+          controls
           playsinline
           @loadeddata="videoReady = true"
           @error="message = 'Video önizlemesi açılamadı.'"
         />
         <svg
           class="zone-layer"
+          :class="{ inactive: !drawing }"
           viewBox="0 0 1 1"
           preserveAspectRatio="none"
           role="img"
@@ -172,6 +215,7 @@ onBeforeUnmount(() => {
             r="0.009"
             fill="#0054a6"
           />
+          <circle v-if="rectangleStart" :cx="rectangleStart[0]" :cy="rectangleStart[1]" r="0.009" fill="#ff8a00" />
         </svg>
       </div>
     </div>
@@ -195,5 +239,6 @@ onBeforeUnmount(() => {
 .video-frame { position: relative; }
 video { display: block; width: 100%; height: auto; }
 .zone-layer { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.zone-layer.inactive { pointer-events: none; }
 button { margin-top: 1rem; }
 </style>

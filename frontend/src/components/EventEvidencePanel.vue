@@ -1,15 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { getEventEvidenceUrl } from '../services/eventsApi'
+import { fetchVideoZones, getEventEvidenceUrl, saveEventReview } from '../services/eventsApi'
 
 const props = defineProps({
   event: {
     type: Object,
     default: null,
-  },
-  canReview: {
-    type: Boolean,
-    default: true,
   },
 })
 
@@ -19,6 +15,9 @@ const imageError = ref(false)
 const decision = ref('')
 const note = ref('')
 const statusMessage = ref('')
+const zone = ref(null)
+const zoneError = ref('')
+const savingReview = ref(false)
 
 const evidenceUrl = computed(() => {
   if (!props.event?.id) return ''
@@ -30,29 +29,48 @@ function formatTime(seconds) {
   return `${Number(seconds).toFixed(1)} sn`
 }
 
-function submitDecision(nextDecision) {
-  if (!props.event || !props.canReview) return
-  decision.value = nextDecision
-  statusMessage.value =
-    nextDecision === 'confirmed'
-      ? 'Olay "Doğrulandı" olarak işaretlendi.'
-      : 'Olay "Yanlış Alarm" olarak işaretlendi.'
-
-  emit('review-event', {
-    eventId: props.event.id,
-    decision: nextDecision,
-    note: note.value.trim(),
-  })
+async function submitDecision(nextDecision) {
+  if (!props.event || savingReview.value) return
+  const eventId = props.event.id
+  savingReview.value = true
+  statusMessage.value = ''
+  try {
+    const updated = await saveEventReview(eventId, nextDecision, note.value.trim())
+    if (props.event?.id !== eventId) return
+    decision.value = updated.review_status
+    note.value = updated.review_note || ''
+    statusMessage.value = decision.value === 'confirmed'
+      ? 'Değerlendirme kaydedildi: Doğrulandı.'
+      : 'Değerlendirme kaydedildi: Yanlış Alarm.'
+    emit('review-event', updated)
+  } catch (error) {
+    if (props.event?.id === eventId) statusMessage.value = error.message
+  } finally {
+    savingReview.value = false
+  }
 }
 
 watch(
-  () => props.event?.id,
-  () => {
+  () => props.event,
+  async (event, previous) => {
     imageError.value = false
-    decision.value = ''
-    note.value = ''
-    statusMessage.value = ''
+    decision.value = event?.review_status || ''
+    note.value = event?.review_note || ''
+    if (event?.id !== previous?.id) statusMessage.value = ''
+    zone.value = null
+    zoneError.value = ''
+    if (!event?.video_id || !event?.zone_id) return
+    const eventId = event.id
+    try {
+      const zones = await fetchVideoZones(event.video_id)
+      if (props.event?.id !== eventId) return
+      zone.value = zones.find(item => item.id === event.zone_id) || null
+      if (!zone.value) zoneError.value = 'Bu olayın bölgesi bulunamadı.'
+    } catch (error) {
+      if (props.event?.id === eventId) zoneError.value = error.message
+    }
   },
+  { immediate: true },
 )
 </script>
 
@@ -67,12 +85,23 @@ watch(
         <p v-if="imageError" role="status" class="missing-evidence">
           Kanıt görüntüsü bulunamadı.
         </p>
-        <img
-          v-else
-          :src="evidenceUrl"
-          :alt="`Olay #${event.id} kanıt görüntüsü`"
-          @error="imageError = true"
-        />
+        <div v-else class="evidence-frame">
+          <img
+            :src="evidenceUrl"
+            :alt="`Olay #${event.id} kanıt görüntüsü`"
+            @error="imageError = true"
+          />
+          <svg v-if="zone?.points?.length >= 3" class="evidence-zone" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+            <polygon
+              :points="zone.points.map(([x, y]) => `${x},${y}`).join(' ')"
+              fill="rgba(255, 190, 0, 0.22)"
+              stroke="#ff8a00"
+              stroke-width="0.005"
+            />
+          </svg>
+        </div>
+        <p v-if="zone" class="caption">Turuncu çizgi: {{ zone.name }} bölgesi.</p>
+        <p v-else-if="zoneError" class="caption" role="status">{{ zoneError }}</p>
         <p class="caption">
           Kanıt zamanı: {{ formatTime(event.evidence_timestamp_s) }}
         </p>
@@ -84,7 +113,7 @@ watch(
           <dd>#{{ event.id }}</dd>
 
           <dt>Olay Türü</dt>
-          <dd>{{ event.event_type }}</dd>
+          <dd>{{ event.event_type === 'restricted_entry' ? 'Yasak Bölgeye Giriş' : event.event_type }}</dd>
 
           <dt>Bölge</dt>
           <dd>#{{ event.zone_id ?? '-' }}</dd>
@@ -97,39 +126,42 @@ watch(
 
           <dt>Bitiş</dt>
           <dd>{{ formatTime(event.ended_at_s) }}</dd>
+
+          <dt>Değerlendirme</dt>
+          <dd>{{ decision === 'confirmed' ? 'Doğrulandı' : decision === 'false_positive' ? 'Yanlış Alarm' : 'Henüz değerlendirilmedi' }}</dd>
         </dl>
 
         <div class="review-section">
+          <p class="caption">Olayı inceleyen görevli, görüntüye göre gerçek bir kural ihlali varsa “Doğrulandı”, tespit hatalıysa “Yanlış Alarm” seçer.</p>
           <label for="review-note">İnceleme notu (isteğe bağlı)</label>
           <textarea
             id="review-note"
             v-model="note"
             rows="3"
-            :disabled="!canReview"
+            :disabled="savingReview"
+            maxlength="1000"
             placeholder="Kısa değerlendirme notu..."
           />
 
           <div class="review-actions">
             <button
               type="button"
-              :disabled="!canReview"
+              :disabled="savingReview"
               @click="submitDecision('confirmed')"
             >
               Doğrulandı
             </button>
             <button
               type="button"
-              :disabled="!canReview"
+              :disabled="savingReview"
               @click="submitDecision('false_positive')"
             >
               Yanlış Alarm
             </button>
           </div>
 
-          <p v-if="!canReview" role="status">
-            Olay değerlendirme kaydı henüz sunucuya bağlı değil.
-          </p>
-          <p v-else-if="statusMessage" role="status">{{ statusMessage }}</p>
+          <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
+          <p class="caption">Bu seçim yerel prototipte kaydedilir; kullanıcı hesabı henüz bağlı değildir.</p>
         </div>
       </div>
     </div>
@@ -152,6 +184,8 @@ watch(
   height: auto;
   border: 1px solid #d0d7de;
 }
+.evidence-frame { position: relative; }
+.evidence-zone { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .missing-evidence {
   padding: 1rem;
   border: 1px dashed #c93c37;

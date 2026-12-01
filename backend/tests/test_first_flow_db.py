@@ -79,6 +79,18 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
         assert evidence.status_code == 200
         assert evidence.headers["content-type"] == "image/jpeg"
         assert evidence.content.startswith(b"\xff\xd8")
+        reviewed = client.put(
+            f"/api/events/{event['id']}/review",
+            json={"decision": "false_positive", "note": "Bölge sınırı kontrol edildi"},
+        )
+        assert reviewed.status_code == 200
+        assert reviewed.json()["review_status"] == "false_positive"
+        assert reviewed.json()["review_note"] == "Bölge sınırı kontrol edildi"
+        listed = client.get(f"/api/analyses/{analysis_id}/events")
+        assert listed.json()[0]["review_status"] == "false_positive"
+        assert client.put(
+            f"/api/events/{event['id']}/review", json={"decision": "invalid"},
+        ).status_code == 422
     finally:
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cur:

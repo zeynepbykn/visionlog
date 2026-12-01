@@ -83,9 +83,8 @@ result = build_zone_frame_result(frame_data, zone_id, prepared_polygon)  # Her k
 `analyze_video` geri çağrısını bu bölge hesabına ve Fuat'ın `EventEngine`
 işlevine bağlar. Başlayan ve kapanan olayları `EventSink` aynı veritabanı satırına
 yazar; ayrı worker `queued` işleri alıp durumlarını günceller. Yerel PostgreSQL
-ve sahte kişi kareleriyle kayıt/kanıt akışı, sentetik MP4 ve gerçek modelle
-olaysız analiz tamamlanması test edildi. Gerçek kişi içeren bir klipte olay
-tespiti henüz doğrulanmadı. `person_count` o karede bölge
+ve izinli kişi içeren MP4 ile olay açma/kapatma ve kanıt sunumu doğrulandı.
+`person_count` o karede bölge
 içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
 
 ## Olay motoru → kayıt: hedef olay verisi
@@ -119,6 +118,7 @@ senaryolarının uygulanmış API listesi değildir.
 | Durum sorgula | `GET /api/analyses/{analysis_id}` | Analizin güncel durumu |
 | Olayları listele | `GET /api/analyses/{analysis_id}/events` | Analize ait olaylar |
 | Kanıtı aç | `GET /api/events/{event_id}/evidence` | Yetki kontrolünden sonra kanıt görüntüsü |
+| Olayı değerlendir | `PUT /api/events/{event_id}/review` | Yerel prototipte `decision` (`confirmed` / `false_positive`) ve `note`; kullanıcı kimliği henüz yok |
 
 Örnek bölge oluşturma gövdesi:
 
@@ -131,8 +131,8 @@ seçilen tarayıcı `File` nesnesini; `zone-updated` olayında normalize `points
 dizisini üst bileşene iletir. Bileşenin ayrı düğmeleri seçilen `File` nesnesini
 `POST /api/videos` isteğindeki `file` alanına, bölge adı ve `points` dizisini ise
 yükleme yanıtındaki video kimliğiyle `POST /api/videos/{video_id}/zones` isteğine
-gönderir. İstek kodu Zeynep'in dalındadır; Sude'nin API'si ayrı dalda olduğu için
-gerçek veritabanıyla uçtan uca yükleme ve kayıt henüz doğrulanmamıştır.
+gönderir. İstek kodu ve API entegrasyon dalında birlikte çalışır; izinli MP4 ile
+yükleme, bölge kaydı, analiz ve olay kanıtı yerel veritabanında doğrulanmıştır.
 
 İş durumları: `queued` / `running` / `completed` / `failed` / `cancelled`.
 Başlatma isteği işi oluşturup döner; HTTP isteği içinde tüm video işlenmez.
@@ -140,16 +140,17 @@ Frontend başlangıçta durum sorgulaması kullanır; WebSocket zorunlu değildi
 Dosya türü/boyutu, geçersiz bölge, bulunmayan kimlik ve yetkisiz erişim için
 hata davranışları uygulanıp belgelenmelidir.
 
-## Mevcut kod ile hedef sözleşme arasındaki açık işler (30 Kasım 2026)
+## Mevcut kod ile hedef sözleşme arasındaki açık işler (1 Aralık 2026)
 
 | Yer / sorumlu | Mevcut durum | Gerekli uyum |
 | --- | --- | --- |
-| Takip kodu / Kübra | `integration/first-flow` dalında sözleşme alanlarıyla kare zarfı üretiyor; ByteTrack açıkça seçiliyor | Worker ile izinli MP4 üzerinde gerçek kare akışını doğrulamak |
-| Bölge işlevleri / Zeynep | Geometri, kişi sayımı ve video/bölge ekranı entegrasyon dalında; takip → bölge → olay bağlantısı ayrı dalda test edildi | Gerçek API ve MP4 ile bölge sonucunu doğrulamak |
-| Olay kuralları / Fuat | `EventEngine` entegrasyon dalında; ayrı dalda olay başlangıcı/kapanışı aynı DB satırına yazılacak biçimde bağlandı | Gerçek veritabanı kaydı ve kanıt görüntüsünü doğrulamak |
-| API ve worker / Sude | API `queued` kayıt açıyor; ayrı dalda worker sıradaki işi işleyip durumunu güncelliyor | PostgreSQL ile iş durumlarını ve hata akışını doğrulamak |
+| Takip kodu / Kübra | İzinli kişi videosu worker ile işlendi; kişi kimliği olayda korundu | Farklı açılarda takip kalitesini değerlendirmek |
+| Bölge işlevleri / Zeynep | İzinli MP4 üzerinde bölge olayı oluştu; iki köşeli dikdörtgen çizimi ayrı dalda eklendi | Tarayıcıdaki çizim akışını elle kontrol etmek |
+| Olay kuralları / Fuat | Olay başlangıcı ve kapanışı tek DB satırında, kanıtla doğrulandı | Yanlış alarm örneklerini değerlendirmek |
+| API ve worker / Sude | Analiz `completed` oldu; olay ve JPEG kanıtı API'den okundu | Hata ve yetki akışlarını tamamlamak |
 | Veri ve erişim / Sude | Yerel dosya yolları API yanıtından çıkarıldı, kanıt dosyası kimlikle açılıyor | Gerçek görüntülerden önce yetki kontrolü/güvenli erişim tamamlanmalı |
 | Eğitim verisi / Beiza | Eğitim betiğinin veri sınıfları ve model çıktısı ortak `helmet_status` biçimiyle doğrulanmadı | Baret modelinin sınıflarını, kullanım koşullarını ve `unknown` davranışını belgelemek |
+| Olay değerlendirme / ekip | `feat/zone-review-ui` dalında yerel değerlendirme kaydı ve kanıt üstünde bölge çizimi var | Kullanıcı hesabı ve yetki kontrolüyle değerlendiren kişiyi kaydetmek |
 
 Bir dalın varlığı, ilgili işlevin `main` içinde veya uçtan uca çalıştığı anlamına
 gelmez. Açık işler kapatıldığında ilgili kodla birlikte bu tablo ve örnekler de güncellenir.

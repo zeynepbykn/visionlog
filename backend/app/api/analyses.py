@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 
 from app.db.database import get_connection
-from app.schemas.analysis import AnalysisCreate, AnalysisResponse, EventResponse
+from app.schemas.analysis import AnalysisCreate, AnalysisResponse, EventResponse, EventReview
 
 router = APIRouter(prefix="/api", tags=["analyses"])
 
@@ -85,7 +85,7 @@ def list_analysis_events(analysis_id: int):
                 """
                 SELECT id, organization_id, analysis_id, video_id, zone_id, track_id,
                        event_type, started_at_s, ended_at_s, evidence_timestamp_s,
-                       confidence, metadata, created_at
+                       confidence, metadata, review_status, review_note, reviewed_at, created_at
                 FROM events
                 WHERE analysis_id = %s
                 ORDER BY started_at_s ASC, id ASC
@@ -93,6 +93,29 @@ def list_analysis_events(analysis_id: int):
                 (analysis_id,),
             )
             return cur.fetchall()
+
+
+@router.put("/events/{event_id}/review", response_model=EventResponse, tags=["events"])
+def review_event(event_id: int, payload: EventReview):
+    """Yerel prototipte olayın değerlendirmesini kaydeder veya günceller."""
+    note = payload.note.strip()
+    if len(note) > 1000:
+        raise HTTPException(status_code=422, detail="İnceleme notu en fazla 1000 karakter olabilir.")
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """UPDATE events SET review_status = %s, review_note = %s, reviewed_at = NOW()
+                   WHERE id = %s
+                   RETURNING id, organization_id, analysis_id, video_id, zone_id, track_id,
+                             event_type, started_at_s, ended_at_s, evidence_timestamp_s,
+                             confidence, metadata, review_status, review_note, reviewed_at, created_at""",
+                (payload.decision, note, event_id),
+            )
+            event = cur.fetchone()
+            if event is None:
+                raise HTTPException(status_code=404, detail="Olay bulunamadı.")
+        conn.commit()
+    return event
 
 
 @router.get("/events/{event_id}/evidence", tags=["events"])

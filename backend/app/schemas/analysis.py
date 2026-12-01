@@ -41,4 +41,14 @@ class EventResponse(BaseModel):
     confidence: float | None = None             # Model güven skoru (0.0 - 1.0)
     # dict[str, Any]: PostgreSQL'deki JSONB metadata alanını esnek sözlük olarak karşılar
     metadata: dict[str, Any] | None = None
+    review_status: Literal["confirmed", "false_positive"] | None = None
+    review_note: str | None = None
+    reviewed_at: datetime | None = None
     created_at: datetime
+
+
+class EventReview(BaseModel):
+    """Yerel prototipte bir olaya verilen insan değerlendirmesi."""
+
+    decision: Literal["confirmed", "false_positive"]
+    note: str = ""
