@@ -15,6 +15,7 @@ const analysisError = ref('')
 const starting = ref(false)
 const selectedEvent = ref(null)
 const eventsRefreshToken = ref(0)
+const videoZoneSetup = ref(null)
 let pollTimer = null
 let polling = false
 
@@ -85,6 +86,7 @@ async function startSelectedAnalysis() {
     analysisStatus.value = analysis.status
     stopPolling()
     pollTimer = setInterval(refreshAnalysis, 2000)
+    await videoZoneSetup.value?.playPreview()
   } catch (error) {
     if (uploadedVideoId.value !== currentVideoId) return
     analysisError.value = error.message
@@ -117,6 +119,7 @@ onBeforeUnmount(stopPolling)
     </button>
     <p role="status">{{ status }}</p>
     <VideoZoneSetup
+      ref="videoZoneSetup"
       @video-selected="resetForNewVideo"
       @video-uploaded="videoUploaded"
       @zone-saved="zoneSaved"

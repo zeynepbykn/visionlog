@@ -6,6 +6,7 @@ import { polygonValidationError } from '../utils/polygon.js'
 const emit = defineEmits(['video-selected', 'video-uploaded', 'zone-updated', 'zone-saved'])
 
 const videoUrl = ref('')
+const videoElement = ref(null)
 const videoName = ref('')
 const videoReady = ref(false)
 const selectedFile = ref(null)
@@ -153,6 +154,20 @@ function changeShape(event) {
   clearPoints()
 }
 
+async function playPreview() {
+  if (!videoElement.value) return
+  drawing.value = false
+  try {
+    videoElement.value.currentTime = 0
+    await videoElement.value.play()
+    message.value = 'Video önizlemesi oynuyor. Analiz sunucuda ayrıca işlenir; görüntüyle eşzamanlı değildir.'
+  } catch {
+    message.value = 'Analiz başladı. Video tarayıcıda otomatik açılamadı; oynatma düğmesini kullanın.'
+  }
+}
+
+defineExpose({ playPreview })
+
 onBeforeUnmount(() => {
   if (videoUrl.value) URL.revokeObjectURL(videoUrl.value)
 })
@@ -178,11 +193,12 @@ onBeforeUnmount(() => {
         <option value="polygon">Çokgen (köşeleri sırayla seç)</option>
       </select>
       <button type="button" @click="drawing = !drawing">
-        {{ drawing ? 'Videoyu oynat / durdur' : 'Bölge çizmeye dön' }}
+        {{ drawing ? 'Oynatma kontrollerini aç' : 'Bölge çizmeye dön' }}
       </button>
       <p>{{ drawing ? (shape === 'rectangle' ? 'Bölgenin karşılıklı iki köşesine tıklayın.' : 'Köşeleri sırayla seçin; son köşe ilkine otomatik bağlanır.') : 'Oynatma denetimleri açık. Çizime dönmek için düğmeye basın.' }}</p>
       <div class="video-frame">
         <video
+          ref="videoElement"
           :src="videoUrl"
           preload="metadata"
           muted

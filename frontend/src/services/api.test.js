@@ -56,3 +56,13 @@ test('analiz başlatma ve durum sorgusu ortak API biçimini kullanır', async ()
     globalThis.fetch = originalFetch
   }
 })
+
+test('sırada kalan analiz yeni başlatmayı engellerse worker uyarısı verir', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: 'Aktif analiz var' }), { status: 409 })
+  try {
+    await assert.rejects(startAnalysis(5), /Worker terminalinin açık/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})

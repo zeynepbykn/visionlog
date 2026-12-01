@@ -12,6 +12,9 @@ export async function checkHealth() {
 async function readApiResponse(response) {
   const data = await response.json().catch(() => null)
   if (!response.ok) {
+    if (response.status === 409) {
+      throw new Error('Önceki analiz sürüyor veya sırada bekliyor. Worker terminalinin açık olduğunu kontrol edin.')
+    }
     const detail = typeof data?.detail === 'string' ? data.detail : `HTTP ${response.status}`
     throw new Error(`API isteği başarısız: ${detail}`)
   }
