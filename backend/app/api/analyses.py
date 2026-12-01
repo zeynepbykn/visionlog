@@ -95,6 +95,22 @@ def list_analysis_events(analysis_id: int):
             return cur.fetchall()
 
 
+@router.get("/analyses/{analysis_id}/frames")
+def list_analysis_frames(analysis_id: int):
+    """Tamamlanan analizin video zamanına bağlı kişi kutularını döndürür."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT id FROM analyses WHERE id = %s", (analysis_id,))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
+            cur.execute(
+                """SELECT frame_index, timestamp_s, detections FROM analysis_frames
+                   WHERE analysis_id = %s ORDER BY frame_index""",
+                (analysis_id,),
+            )
+            return cur.fetchall()
+
+
 @router.put("/events/{event_id}/review", response_model=EventResponse, tags=["events"])
 def review_event(event_id: int, payload: EventReview):
     """Yerel prototipte olayın değerlendirmesini kaydeder veya günceller."""

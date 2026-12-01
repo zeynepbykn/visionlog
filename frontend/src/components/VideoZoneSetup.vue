@@ -19,6 +19,8 @@ const points = ref([])
 const shape = ref('rectangle')
 const rectangleStart = ref(null)
 const drawing = ref(true)
+const analysisFrames = ref([])
+const activeDetections = ref([])
 const message = ref('Önizleme için bir MP4 dosyası seçin.')
 
 function updatePoints(nextPoints) {
@@ -47,6 +49,8 @@ function selectVideo(event) {
   zoneName.value = ''
   rectangleStart.value = null
   drawing.value = true
+  analysisFrames.value = []
+  activeDetections.value = []
   updatePoints([])
   message.value = 'Video açılınca bölgenin karşılıklı iki köşesine tıklayın.'
   emit('video-selected', file)
@@ -157,6 +161,8 @@ function changeShape(event) {
 async function playPreview() {
   if (!videoElement.value) return
   drawing.value = false
+  analysisFrames.value = []
+  activeDetections.value = []
   try {
     videoElement.value.currentTime = 0
     await videoElement.value.play()
@@ -166,7 +172,41 @@ async function playPreview() {
   }
 }
 
-defineExpose({ playPreview })
+function updateActiveDetections() {
+  const frames = analysisFrames.value
+  if (!videoElement.value || frames.length === 0) {
+    activeDetections.value = []
+    return
+  }
+  const time = videoElement.value.currentTime
+  let low = 0
+  let high = frames.length
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (frames[middle].timestamp_s < time) low = middle + 1
+    else high = middle
+  }
+  const previous = frames[Math.max(0, low - 1)]
+  const next = frames[Math.min(low, frames.length - 1)]
+  const closest = Math.abs(previous.timestamp_s - time) <= Math.abs(next.timestamp_s - time) ? previous : next
+  activeDetections.value = Math.abs(closest.timestamp_s - time) <= 0.15 ? closest.detections : []
+}
+
+async function playAnalyzedVideo(frames) {
+  if (!videoElement.value || !Array.isArray(frames) || frames.length === 0) return
+  analysisFrames.value = frames
+  drawing.value = false
+  try {
+    videoElement.value.currentTime = 0
+    updateActiveDetections()
+    await videoElement.value.play()
+    message.value = 'Analiz tamamlandı. Video kişi kutuları ve ID numaralarıyla yeniden oynatılıyor.'
+  } catch {
+    message.value = 'Analiz tamamlandı. Kutuları görmek için videonun oynatma düğmesine basın.'
+  }
+}
+
+defineExpose({ playPreview, playAnalyzedVideo })
 
 onBeforeUnmount(() => {
   if (videoUrl.value) URL.revokeObjectURL(videoUrl.value)
@@ -196,6 +236,7 @@ onBeforeUnmount(() => {
         {{ drawing ? 'Oynatma kontrollerini aç' : 'Bölge çizmeye dön' }}
       </button>
       <p>{{ drawing ? (shape === 'rectangle' ? 'Bölgenin karşılıklı iki köşesine tıklayın.' : 'Köşeleri sırayla seçin; son köşe ilkine otomatik bağlanır.') : 'Oynatma denetimleri açık. Çizime dönmek için düğmeye basın.' }}</p>
+      <p v-if="analysisFrames.length">Kırmızı kutu: çizilen bölgede. Yeşil kutu: bu bölgenin dışında; genel güvenlik değerlendirmesi değildir.</p>
       <div class="video-frame">
         <video
           ref="videoElement"
@@ -205,6 +246,8 @@ onBeforeUnmount(() => {
           controls
           playsinline
           @loadeddata="videoReady = true"
+          @timeupdate="updateActiveDetections"
+          @seeked="updateActiveDetections"
           @error="message = 'Video önizlemesi açılamadı.'"
         />
         <svg
@@ -232,6 +275,27 @@ onBeforeUnmount(() => {
             fill="#0054a6"
           />
           <circle v-if="rectangleStart" :cx="rectangleStart[0]" :cy="rectangleStart[1]" r="0.009" fill="#ff8a00" />
+          <g v-for="(person, index) in activeDetections" :key="index">
+            <rect
+              :x="person.bbox_xyxy[0]"
+              :y="person.bbox_xyxy[1]"
+              :width="person.bbox_xyxy[2] - person.bbox_xyxy[0]"
+              :height="person.bbox_xyxy[3] - person.bbox_xyxy[1]"
+              fill="none"
+              :stroke="person.in_zone ? '#dc2626' : '#16a34a'"
+              stroke-width="0.004"
+            />
+            <text
+              :x="person.bbox_xyxy[0]"
+              :y="Math.max(0.025, person.bbox_xyxy[1] - 0.006)"
+              :fill="person.in_zone ? '#dc2626' : '#16a34a'"
+              font-size="0.024"
+              font-weight="bold"
+              stroke="white"
+              stroke-width="0.003"
+              paint-order="stroke"
+            >ID {{ person.track_id ?? '?' }}</text>
+          </g>
         </svg>
       </div>
     </div>

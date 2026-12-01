@@ -49,6 +49,7 @@ tutulur.
 Video dosyaları, veri kümeleri, model ağırlıkları ve gerçek şifreler Git'e eklenmez.
 
 Mevcut yerel veritabanında olay değerlendirme alanları için
-`backend/app/db/migrations/001_event_review.sql` bir kez uygulanır. Yeni kurulumda
-bu alanlar `backend/app/db/schema.sql` içinde bulunur. Değerlendirme API'si
+`backend/app/db/migrations/001_event_review.sql`, analizli video kareleri için
+`backend/app/db/migrations/002_analysis_frames.sql` bir kez uygulanır. Yeni kurulumda
+bu alanlar ve tablo `backend/app/db/schema.sql` içinde bulunur. Değerlendirme API'si
 henüz kullanıcı hesabı ve yetki kontrolü içermez; yalnızca yerel denemede kullanılır.

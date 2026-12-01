@@ -4,6 +4,7 @@ import { checkHealth, getAnalysis, startAnalysis } from './services/api.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
 import EventEvidencePanel from './components/EventEvidencePanel.vue'
+import { fetchAnalysisFrames } from './services/eventsApi.js'
 
 const status = ref('Henüz kontrol edilmedi.')
 const checking = ref(false)
@@ -64,6 +65,15 @@ async function refreshAnalysis() {
     eventsRefreshToken.value += 1
     if (['completed', 'failed', 'cancelled'].includes(analysis.status)) {
       stopPolling()
+      if (analysis.status === 'completed') {
+        try {
+          const frames = await fetchAnalysisFrames(currentAnalysisId)
+          if (analysisId.value !== currentAnalysisId) return
+          await videoZoneSetup.value?.playAnalyzedVideo(frames)
+        } catch (error) {
+          if (analysisId.value === currentAnalysisId) analysisError.value = error.message
+        }
+      }
     }
   } catch (error) {
     if (analysisId.value !== currentAnalysisId) return

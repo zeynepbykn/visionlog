@@ -100,7 +100,9 @@ kişinin yalnızca ilgili çizilmiş bölgenin dışında olduğunu belirtir.
 Kapasite olayı bölge düzeyinde olduğundan `track_id` boş olabilir. İşletme
 ilişkisi olayın kaydından inceleme ekranına kadar korunmalıdır.
 
-Devam eden aynı ihlal her karede yeniden kaydedilmez. İstemciye sunucu dosya
+Devam eden aynı ihlal her karede yeniden kaydedilmez. Kişi 0,5 saniyeden kısa
+süre bölge dışında görünürse mevcut olay açık tutulur; daha uzun ayrılık yeni
+girişte ayrı olay oluşturabilir. İstemciye sunucu dosya
 yolu (`file_path`, `preview_path`, `evidence_path`) verilmez; video ve kanıta
 erişim kimlik veya kontrollü URL üzerinden sağlanır. Erişim yetkisi uygulanmadan
 gerçek fabrika görüntüleri bu API'ye yüklenmez.
@@ -121,6 +123,7 @@ senaryolarının uygulanmış API listesi değildir.
 | Analiz durdur | `POST /api/analyses/{analysis_id}/cancel` | İptal isteği; henüz uygulanmadı |
 | Durum sorgula | `GET /api/analyses/{analysis_id}` | Analizin güncel durumu |
 | Olayları listele | `GET /api/analyses/{analysis_id}/events` | Analize ait olaylar |
+| Analizli video kareleri | `GET /api/analyses/{analysis_id}/frames` | Video zamanına bağlı kişi kutuları ve bölge durumu; analiz sonrası tekrar oynatma |
 | Kanıtı aç | `GET /api/events/{event_id}/evidence` | Yetki kontrolünden sonra kanıt görüntüsü |
 | Olayı değerlendir | `PUT /api/events/{event_id}/review` | Yerel prototipte `decision` (`confirmed` / `false_positive`) ve `note`; kullanıcı kimliği henüz yok |
 

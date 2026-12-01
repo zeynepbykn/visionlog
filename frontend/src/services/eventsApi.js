@@ -28,6 +28,12 @@ export async function fetchVideoZones(videoId) {
   return response.json()
 }
 
+export async function fetchAnalysisFrames(analysisId) {
+  const response = await fetch(`/api/analyses/${encodeURIComponent(analysisId)}/frames`)
+  if (!response.ok) throw new Error(`Analizli video kareleri alınamadı (HTTP ${response.status}).`)
+  return response.json()
+}
+
 export async function saveEventReview(eventId, decision, note) {
   const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/review`, {
     method: 'PUT',

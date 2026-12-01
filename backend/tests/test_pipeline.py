@@ -30,7 +30,7 @@ def _frame(index, in_zone):
 
 
 def test_tracker_zone_and_event_flow_preserves_start_and_close_notifications():
-    tracker = FakeTracker([_frame(0, True), _frame(1, True), _frame(2, True), _frame(3, False)])
+    tracker = FakeTracker([_frame(0, True), _frame(1, True), _frame(2, True), _frame(3, False), _frame(4, False)])
     notifications = []
 
     process_video_zones(
@@ -56,7 +56,7 @@ def test_tracker_zone_and_event_flow_preserves_start_and_close_notifications():
     ]
     assert closed["started_at_s"] == 0.0
     assert closed["ended_at_s"] == 3.0
-    assert close_frame == "ham-kare-3"
+    assert close_frame == "ham-kare-4"
 
 
 def test_invalid_zone_is_rejected_before_video_processing():
