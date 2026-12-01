@@ -2,7 +2,7 @@
 
 Bölge Tabanlı İş Güvenliği Olay Tespit ve İnceleme Platformu.
 
-## Kapsam ve mevcut durum (1 Aralık 2026)
+## Kapsam ve mevcut durum (2 Aralık 2026)
 
 Ders prototipi, kullanımına izin verilen MP4 kayıtlarını yerel ortamda analiz etmek
 için geliştirilmektedir. Planlanan ilk olay zinciri; kişi tespiti ve takibi, tanımlı
@@ -15,9 +15,10 @@ değildir; fabrika kayıtlarıyla olası pilot, gerekli izinler sağlanırsa ayr
 veritabanı ve analiz worker'ı birleştirilmiştir. Yerel PostgreSQL'de izinli,
 kişi içeren MP4 ile video yükleme → bölge → analiz → olay → kanıt API akışı
 doğrulandı. Tarayıcıdaki uçtan uca tıklama akışı ayrıca kontrol edilmelidir.
-`feat/zone-review-ui` dalında video oynatma/çizim ayrımı, kanıtta bölge çizgisi
-ve yerel olay değerlendirme kaydı hazırlanmıştır. Baret modeli bağlantısı,
-kullanıcı yetkilendirmesi ve gerçek görüntüler için güvenli erişim de açıktır.
+`integration/first-flow` dalına video oynatma/çizim ayrımı, kanıtta bölge çizgisi
+ve yerel olay değerlendirme kaydı da alınmıştır. Bu `feat/user-login` dalı yerel
+kullanıcı girişi ve temel rol denetimi ekler. Baret modeli bağlantısı ve işletme
+bazında veri ayrımı henüz tamamlanmamıştır.
 [Ortak veri sözleşmesindeki](docs/contracts.md) alan adları ve açık
 entegrasyon işleri kod yazmadan önce okunmalıdır.
 
@@ -50,6 +51,7 @@ Video dosyaları, veri kümeleri, model ağırlıkları ve gerçek şifreler Git
 
 Mevcut yerel veritabanında olay değerlendirme alanları için
 `backend/app/db/migrations/001_event_review.sql`, analizli video kareleri için
-`backend/app/db/migrations/002_analysis_frames.sql` bir kez uygulanır. Yeni kurulumda
-bu alanlar ve tablo `backend/app/db/schema.sql` içinde bulunur. Değerlendirme API'si
-henüz kullanıcı hesabı ve yetki kontrolü içermez; yalnızca yerel denemede kullanılır.
+`backend/app/db/migrations/002_analysis_frames.sql`, kullanıcı girişi için
+`backend/app/db/migrations/003_user_login.sql` bir kez uygulanır. Yeni kurulumda
+bu tablolar `backend/app/db/schema.sql` içinde bulunur. Yerel prototipte giriş
+ve temel rol denetimi vardır; işletme bazında veri ayrımı henüz uygulanmamıştır.
