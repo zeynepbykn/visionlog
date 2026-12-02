@@ -18,10 +18,14 @@ silmeyin. Aşağıdaki sanal ortam oluşturma adımı, `.venv` bulunmayan yeni b
 
 ## Backend
 
+API'yi başlatmadan önce aşağıdaki PostgreSQL bölümüne göre `backend/.env`
+dosyasını hazırlayın. `--reload` alt sürecinin aynı ayarları kullanması için
+komutta `--env-file backend/.env` açıkça verilir.
+
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --env-file backend/.env --host 127.0.0.1 --port 8000
 ```
 
 API sağlık kontrolü: http://127.0.0.1:8000/health
@@ -55,7 +59,7 @@ dosyasını yerel olarak hazırlayıp `schema.sql` tablolarını geliştirme ver
 uyguladıktan sonra API'yi depo kökünden bir terminalde başlatın:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --env-file backend/.env --host 127.0.0.1 --port 8000
 ```
 
 Worker'ı ikinci terminalde depo kökünden başlatın:
