@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 
@@ -97,18 +97,25 @@ def list_analysis_events(analysis_id: int):
 
 
 @router.get("/analyses/{analysis_id}/frames")
-def list_analysis_frames(analysis_id: int):
-    """Tamamlanan analizin video zamanına bağlı kişi kutularını döndürür."""
+def list_analysis_frames(analysis_id: int, after_frame_index: int | None = Query(default=None, ge=-1)):
+    """Analiz sürerken veya bitince kaydedilmiş yeni kare kutularını döndürür."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT id FROM analyses WHERE id = %s", (analysis_id,))
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
-            cur.execute(
-                """SELECT frame_index, timestamp_s, detections FROM analysis_frames
-                   WHERE analysis_id = %s ORDER BY frame_index""",
-                (analysis_id,),
-            )
+            if after_frame_index is None:
+                cur.execute(
+                    """SELECT frame_index, timestamp_s, detections FROM analysis_frames
+                       WHERE analysis_id = %s ORDER BY frame_index""",
+                    (analysis_id,),
+                )
+            else:
+                cur.execute(
+                    """SELECT frame_index, timestamp_s, detections FROM analysis_frames
+                       WHERE analysis_id = %s AND frame_index > %s ORDER BY frame_index""",
+                    (analysis_id, after_frame_index),
+                )
             return cur.fetchall()
 
 

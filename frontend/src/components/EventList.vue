@@ -15,6 +15,10 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  visibleUntilS: {
+    type: Number,
+    default: 0,
+  },
 })
 
 const emit = defineEmits(['select-event'])
@@ -36,8 +40,12 @@ const availableTypes = computed(() => {
 })
 
 const filteredEvents = computed(() => {
-  if (selectedType.value === 'all') return events.value
-  return events.value.filter((item) => item.event_type === selectedType.value)
+  return events.value.filter((item) => {
+    const eventTime = Number(item.evidence_timestamp_s ?? item.started_at_s)
+    return Number.isFinite(eventTime)
+      && eventTime <= props.visibleUntilS + 0.05
+      && (selectedType.value === 'all' || item.event_type === selectedType.value)
+  })
 })
 
 function formatEventType(type) {
@@ -108,7 +116,7 @@ watch(() => props.refreshToken, () => loadEvents(true))
       <button type="button" @click="loadEvents">Tekrar dene</button>
     </div>
     <p v-else-if="filteredEvents.length === 0" role="status">
-      Bu analizde kayıtlı olay bulunmamaktadır.
+      Bu video anına kadar gösterilecek olay bulunmamaktadır.
     </p>
 
     <table v-else class="event-table">

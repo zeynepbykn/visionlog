@@ -29,7 +29,12 @@ class FakeTracker:
         assert Path(video_path).exists()
         assert collect_frames is False
         frame = np.zeros((64, 64, 3), dtype=np.uint8)
-        for index, in_zone in enumerate([True, True, True, False, False]):
+        for index, in_zone in enumerate([True, True, True, False, False] + [False] * 7):
+            if index == 10:
+                # Worker hâlâ çalışırken ilk grup API üzerinden okunabilmelidir.
+                partial = client.get(f"/api/analyses/{analysis_id}/frames?after_frame_index=-1")
+                assert [item["frame_index"] for item in partial.json()] == list(range(10))
+                assert client.get(f"/api/analyses/{analysis_id}").json()["status"] == "running"
             on_frame_processed(
                 {
                     "analysis_id": analysis_id,
@@ -80,8 +85,11 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
         assert status.json()["status"] == "completed"
         frame_records = client.get(f"/api/analyses/{analysis_id}/frames")
         assert frame_records.status_code == 200
-        assert len(frame_records.json()) == 5
+        assert len(frame_records.json()) == 12
         assert frame_records.json()[0]["detections"][0]["track_id"] == 4
+        newer_frames = client.get(f"/api/analyses/{analysis_id}/frames?after_frame_index=2")
+        assert [item["frame_index"] for item in newer_frames.json()] == list(range(3, 12))
+        assert client.get(f"/api/analyses/{analysis_id}/frames?after_frame_index=-2").status_code == 422
         events = client.get(f"/api/analyses/{analysis_id}/events")
         assert events.status_code == 200
         assert len(events.json()) == 1

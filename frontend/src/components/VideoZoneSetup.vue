@@ -3,7 +3,7 @@ import { onBeforeUnmount, ref } from 'vue'
 import { createZone, uploadVideo } from '../services/api.js'
 import { polygonValidationError } from '../utils/polygon.js'
 
-const emit = defineEmits(['video-selected', 'video-uploaded', 'zone-updated', 'zone-saved'])
+const emit = defineEmits(['video-selected', 'video-uploaded', 'zone-updated', 'zone-saved', 'playback-time'])
 
 const videoUrl = ref('')
 const videoElement = ref(null)
@@ -21,6 +21,11 @@ const rectangleStart = ref(null)
 const drawing = ref(true)
 const analysisFrames = ref([])
 const activeDetections = ref([])
+const waitingForAnalysis = ref(false)
+let progressive = false
+let analysisFinished = false
+let userPaused = false
+let programmaticPauses = 0
 const message = ref('Önizleme için bir MP4 dosyası seçin.')
 
 function updatePoints(nextPoints) {
@@ -51,6 +56,11 @@ function selectVideo(event) {
   drawing.value = true
   analysisFrames.value = []
   activeDetections.value = []
+  progressive = false
+  analysisFinished = false
+  waitingForAnalysis.value = false
+  userPaused = false
+  programmaticPauses = 0
   updatePoints([])
   message.value = 'Video açılınca bölgenin karşılıklı iki köşesine tıklayın.'
   emit('video-selected', file)
@@ -158,18 +168,20 @@ function changeShape(event) {
   clearPoints()
 }
 
-async function playPreview() {
-  if (!videoElement.value) return
+function startProgressivePlayback() {
   drawing.value = false
   analysisFrames.value = []
   activeDetections.value = []
-  try {
+  progressive = true
+  analysisFinished = false
+  userPaused = false
+  waitingForAnalysis.value = true
+  if (videoElement.value) {
+    pauseVideo()
     videoElement.value.currentTime = 0
-    await videoElement.value.play()
-    message.value = 'Video önizlemesi oynuyor. Analiz sunucuda ayrıca işlenir; görüntüyle eşzamanlı değildir.'
-  } catch {
-    message.value = 'Analiz başladı. Video tarayıcıda otomatik açılamadı; oynatma düğmesini kullanın.'
   }
+  emit('playback-time', 0)
+  message.value = 'Analiz başladı. Video ilk işlenen kareleri bekliyor.'
 }
 
 function updateActiveDetections() {
@@ -192,21 +204,90 @@ function updateActiveDetections() {
   activeDetections.value = Math.abs(closest.timestamp_s - time) <= 0.15 ? closest.detections : []
 }
 
-async function playAnalyzedVideo(frames) {
-  if (!videoElement.value || !Array.isArray(frames) || frames.length === 0) return
-  analysisFrames.value = frames
-  drawing.value = false
-  try {
-    videoElement.value.currentTime = 0
-    updateActiveDetections()
-    await videoElement.value.play()
-    message.value = 'Analiz tamamlandı. Video kişi kutuları ve ID numaralarıyla yeniden oynatılıyor.'
-  } catch {
-    message.value = 'Analiz tamamlandı. Kutuları görmek için videonun oynatma düğmesine basın.'
+function latestFrameTime() {
+  return analysisFrames.value.at(-1)?.timestamp_s ?? -1
+}
+
+function pauseVideo() {
+  const video = videoElement.value
+  if (video && !video.paused) {
+    programmaticPauses += 1
+    video.pause()
   }
 }
 
-defineExpose({ playPreview, playAnalyzedVideo })
+function pauseAtProcessedFrame() {
+  const video = videoElement.value
+  if (!video || !progressive || analysisFinished) return
+  if (analysisFrames.value.length === 0) {
+    waitingForAnalysis.value = true
+    pauseVideo()
+    if (video.currentTime > 0) video.currentTime = 0
+    return
+  }
+  const limit = latestFrameTime()
+  if (video.currentTime >= limit) {
+    waitingForAnalysis.value = true
+    pauseVideo()
+    if (video.currentTime > limit + 0.05) video.currentTime = limit
+    message.value = 'Video analiz edilen son karede bekliyor; yeni kareler gelince devam edecek.'
+  }
+}
+
+function onPlaybackProgress() {
+  updateActiveDetections()
+  emit('playback-time', videoElement.value?.currentTime ?? 0)
+  pauseAtProcessedFrame()
+}
+
+function onVideoPause() {
+  if (programmaticPauses > 0) {
+    programmaticPauses -= 1
+  } else if (progressive) {
+    userPaused = true
+  }
+}
+
+function onVideoPlay() {
+  if (!progressive) return
+  userPaused = false
+  waitingForAnalysis.value = false
+  pauseAtProcessedFrame()
+}
+
+async function resumeWhenReady() {
+  const video = videoElement.value
+  if (!video || !progressive || !waitingForAnalysis.value || userPaused) return
+  if (!analysisFinished && latestFrameTime() <= video.currentTime + 0.1) return
+  waitingForAnalysis.value = false
+  try {
+    await video.play()
+    message.value = analysisFinished
+      ? 'Analiz tamamlandı. Video kalan kareleri oynatıyor.'
+      : 'Video işlenen karelere göre oynuyor; kırmızı kutu çizilen bölgedeki kişiyi gösterir.'
+  } catch {
+    message.value = 'Video otomatik oynatılamadı. Oynatma düğmesine basın.'
+  }
+}
+
+function appendAnalysisFrames(frames) {
+  if (!progressive || !Array.isArray(frames) || frames.length === 0) return
+  analysisFrames.value.push(...frames)
+  updateActiveDetections()
+  void resumeWhenReady()
+}
+
+function finishProgressivePlayback(status) {
+  analysisFinished = true
+  if (status === 'completed') void resumeWhenReady()
+  else {
+    waitingForAnalysis.value = false
+    pauseVideo()
+    message.value = 'Analiz tamamlanamadı; video durduruldu.'
+  }
+}
+
+defineExpose({ startProgressivePlayback, appendAnalysisFrames, finishProgressivePlayback })
 
 onBeforeUnmount(() => {
   if (videoUrl.value) URL.revokeObjectURL(videoUrl.value)
@@ -246,8 +327,10 @@ onBeforeUnmount(() => {
           controls
           playsinline
           @loadeddata="videoReady = true"
-          @timeupdate="updateActiveDetections"
-          @seeked="updateActiveDetections"
+          @timeupdate="onPlaybackProgress"
+          @seeked="onPlaybackProgress"
+          @pause="onVideoPause"
+          @play="onVideoPlay"
           @error="message = 'Video önizlemesi açılamadı.'"
         />
         <svg

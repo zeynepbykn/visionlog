@@ -38,6 +38,8 @@ const starting = ref(false)
 const selectedEvent = ref(null)
 const eventsRefreshToken = ref(0)
 const videoZoneSetup = ref(null)
+const playbackTimeS = ref(0)
+let lastFrameIndex = -1
 let pollTimer = null
 let polling = false
 
@@ -62,6 +64,8 @@ function resetForNewVideo() {
   analysisStatus.value = ''
   analysisError.value = ''
   selectedEvent.value = null
+  playbackTimeS.value = 0
+  lastFrameIndex = -1
 }
 
 function videoUploaded(video) {
@@ -82,24 +86,23 @@ async function refreshAnalysis() {
     if (analysisId.value !== currentAnalysisId) return
     analysisStatus.value = analysis.status
     analysisError.value = analysis.error_message || ''
-    // Worker olay kaydını analiz sürerken de yazabilir; listeyi her durum sorgusunda yenile.
+    const frames = await fetchAnalysisFrames(currentAnalysisId, lastFrameIndex)
+    if (analysisId.value !== currentAnalysisId) return
+    if (frames.length) {
+      lastFrameIndex = frames.at(-1).frame_index
+      videoZoneSetup.value?.appendAnalysisFrames(frames)
+    }
+    // Olaylar sunucuda kayıtlı kalır; liste video zamanı gelince görünür.
     eventsRefreshToken.value += 1
     if (['completed', 'failed', 'cancelled'].includes(analysis.status)) {
       stopPolling()
-      if (analysis.status === 'completed') {
-        try {
-          const frames = await fetchAnalysisFrames(currentAnalysisId)
-          if (analysisId.value !== currentAnalysisId) return
-          await videoZoneSetup.value?.playAnalyzedVideo(frames)
-        } catch (error) {
-          if (analysisId.value === currentAnalysisId) analysisError.value = error.message
-        }
-      }
+      videoZoneSetup.value?.finishProgressivePlayback(analysis.status)
     }
   } catch (error) {
     if (analysisId.value !== currentAnalysisId) return
     stopPolling()
     analysisError.value = error.message
+    videoZoneSetup.value?.finishProgressivePlayback('failed')
   } finally {
     polling = false
   }
@@ -116,9 +119,12 @@ async function startSelectedAnalysis() {
     if (uploadedVideoId.value !== currentVideoId) return
     analysisId.value = analysis.id
     analysisStatus.value = analysis.status
+    playbackTimeS.value = 0
+    lastFrameIndex = -1
     stopPolling()
-    pollTimer = setInterval(refreshAnalysis, 2000)
-    await videoZoneSetup.value?.playPreview()
+    videoZoneSetup.value?.startProgressivePlayback()
+    pollTimer = setInterval(refreshAnalysis, 1000)
+    await refreshAnalysis()
   } catch (error) {
     if (uploadedVideoId.value !== currentVideoId) return
     analysisError.value = error.message
@@ -159,6 +165,7 @@ onBeforeUnmount(stopPolling)
       @video-selected="resetForNewVideo"
       @video-uploaded="videoUploaded"
       @zone-saved="zoneSaved"
+      @playback-time="playbackTimeS = $event"
     />
 
     <section aria-labelledby="analysis-title">
@@ -174,8 +181,8 @@ onBeforeUnmount(stopPolling)
         Analiz #{{ analysisId }}: {{ statusLabels[analysisStatus] || analysisStatus }}
       </p>
       <p v-if="['queued', 'running'].includes(analysisStatus)">
-        Tespit edilen olaylar geldikçe listelenir. Önizleme videosunun bitmesi analizin bittiği anlamına gelmez;
-        sunucudaki işlem tamamlanana kadar bekleyin.
+        Video, işlenen karelere göre ilerler; analiz geride kalırsa yeni kareler gelene kadar bekler.
+        Olaylar ilgili video anına gelindiğinde listelenir.
       </p>
       <p v-if="analysisError" role="alert">{{ analysisError }}</p>
     </section>
@@ -184,6 +191,7 @@ onBeforeUnmount(stopPolling)
       :analysis-id="analysisId"
       :selected-event-id="selectedEvent?.id"
       :refresh-token="eventsRefreshToken"
+      :visible-until-s="playbackTimeS"
       @select-event="selectedEvent = $event"
     />
     <EventEvidencePanel :event="selectedEvent" :can-review="canReview()" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />

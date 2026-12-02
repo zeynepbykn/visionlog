@@ -146,7 +146,8 @@ class FrameSink:
 
     def __call__(self, frame: dict[str, Any]) -> None:
         self._pending.append(frame)
-        if len(self._pending) >= 50:
+        # Oynatıcı analiz sürerken yeni kutuları görebilsin.
+        if len(self._pending) >= 10:
             self.flush()
 
     def flush(self) -> None:

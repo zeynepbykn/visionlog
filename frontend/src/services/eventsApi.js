@@ -28,8 +28,10 @@ export async function fetchVideoZones(videoId) {
   return response.json()
 }
 
-export async function fetchAnalysisFrames(analysisId) {
-  const response = await fetch(`/api/analyses/${encodeURIComponent(analysisId)}/frames`)
+export async function fetchAnalysisFrames(analysisId, afterFrameIndex = null) {
+  const path = `/api/analyses/${encodeURIComponent(analysisId)}/frames`
+  const url = afterFrameIndex === null ? path : `${path}?after_frame_index=${encodeURIComponent(afterFrameIndex)}`
+  const response = await fetch(url)
   if (!response.ok) throw new Error(`Analizli video kareleri alınamadı (HTTP ${response.status}).`)
   return response.json()
 }

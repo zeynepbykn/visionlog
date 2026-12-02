@@ -81,3 +81,16 @@ test('analizli video kareleri zaman ve kutularla alınır', async () => {
     globalThis.fetch = originalFetch
   }
 })
+
+test('analiz sürerken yalnızca yeni kareler istenir', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async url => {
+    assert.equal(url, '/api/analyses/12/frames?after_frame_index=9')
+    return new Response(JSON.stringify([{ frame_index: 10, timestamp_s: 0.4, detections: [] }]))
+  }
+  try {
+    assert.equal((await fetchAnalysisFrames(12, 9))[0].frame_index, 10)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
