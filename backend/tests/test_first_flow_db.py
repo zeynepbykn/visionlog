@@ -96,6 +96,8 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
         assert evidence.status_code == 200
         assert evidence.headers["content-type"] == "image/jpeg"
         assert evidence.content.startswith(b"\xff\xd8")
+        # Oluşturma yetkisi yöneticide, değerlendirme yetkisi Olay İnceleyicisindedir.
+        app.dependency_overrides[require_user] = lambda: {"id": 2, "role": "event_reviewer"}
         reviewed = client.put(
             f"/api/events/{event['id']}/review",
             json={"decision": "false_positive", "note": "Bölge sınırı kontrol edildi"},

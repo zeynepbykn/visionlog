@@ -54,7 +54,7 @@ def require_user(visionlog_session: str | None = Cookie(default=None)) -> dict:
 
 
 def require_reviewer(user: dict = Depends(require_user)) -> dict:
-    if user["role"] not in {"platform_admin", "business_admin", "event_reviewer"}:
+    if user["role"] != "event_reviewer":
         raise HTTPException(status_code=403, detail="Olay değerlendirme yetkiniz yok.")
     return user
 

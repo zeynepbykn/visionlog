@@ -125,13 +125,13 @@ senaryolarının uygulanmış API listesi değildir.
 | Olayları listele | `GET /api/analyses/{analysis_id}/events` | Analize ait olaylar |
 | Analizli video kareleri | `GET /api/analyses/{analysis_id}/frames` | Video zamanına bağlı kişi kutuları ve bölge durumu; analiz sonrası tekrar oynatma |
 | Kanıtı aç | `GET /api/events/{event_id}/evidence` | Yetki kontrolünden sonra kanıt görüntüsü |
-| Olayı değerlendir | `PUT /api/events/{event_id}/review` | `decision` (`confirmed` / `false_positive`) ve `note`; giriş yapmış yetkili rol gerekir, değerlendiren kullanıcının kimliği olay kaydında henüz tutulmaz |
+| Olayı değerlendir | `PUT /api/events/{event_id}/review` | `decision` (`confirmed` / `false_positive`) ve `note`; yalnızca Olay İnceleyicisi rolü gerekir, değerlendiren kullanıcının kimliği olay kaydında henüz tutulmaz |
 
 Yerel prototipte `POST /api/auth/login`, `GET /api/auth/me` ve
 `POST /api/auth/logout` giriş akışını sağlar. API, kullanıcı oturumunu
 HttpOnly çerez ve veritabanındaki oturum kaydı ile doğrular. İzleyici yalnızca
 görüntüleyebilir; İşletme/Platform Yöneticisi video, bölge ve analiz oluşturabilir;
-Olay İnceleyicisi ile yöneticiler olay değerlendirebilir. İşletme bazında veri
+Yalnızca Olay İnceleyicisi olay değerlendirebilir. İşletme bazında veri
 ayrımı henüz uygulanmadığı için gerçek kurum verileriyle çok işletmeli kullanım
 bu sürümün kapsamında değildir.
 

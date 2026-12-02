@@ -12,7 +12,7 @@ const status = ref('Henüz kontrol edilmedi.')
 const currentUser = ref(null)
 const checkingSession = ref(true)
 const logoutError = ref('')
-const canReview = () => ['platform_admin', 'business_admin', 'event_reviewer'].includes(currentUser.value?.role)
+const canReview = () => currentUser.value?.role === 'event_reviewer'
 
 onMounted(async () => {
   try { currentUser.value = await getCurrentUser() }

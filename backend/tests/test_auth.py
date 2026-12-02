@@ -3,10 +3,22 @@
 import uuid
 
 from fastapi.testclient import TestClient
+import pytest
 
-from app.auth import hash_password
+from app.auth import hash_password, require_user
 from app.db.database import get_connection
 from app.main import app
+
+
+@pytest.mark.parametrize("role", ["platform_admin", "business_admin", "viewer"])
+def test_only_event_reviewer_can_review(role):
+    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": role}
+    try:
+        with TestClient(app) as client:
+            result = client.put('/api/events/1/review', json={"decision": "confirmed", "note": ""})
+            assert result.status_code == 403
+    finally:
+        app.dependency_overrides.pop(require_user, None)
 
 
 def test_login_session_roles_and_logout():
