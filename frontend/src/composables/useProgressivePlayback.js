@@ -1,5 +1,7 @@
 import { ref } from 'vue'
 
+const PLAYBACK_BUFFER_SECONDS = 4
+
 export function useProgressivePlayback({ videoElement, drawing, message, onTime }) {
   const analysisFrames = ref([])
   const activeDetections = ref([])
@@ -32,7 +34,7 @@ export function useProgressivePlayback({ videoElement, drawing, message, onTime 
       videoElement.value.currentTime = 0
     }
     onTime(0)
-    message.value = 'Analiz başladı. Video ilk işlenen kareleri bekliyor.'
+    message.value = 'Analiz başladı. Oynatmadan önce birkaç saniyelik görüntü hazırlanıyor.'
   }
 
   function updateActiveDetections() {
@@ -59,6 +61,10 @@ export function useProgressivePlayback({ videoElement, drawing, message, onTime 
     return analysisFrames.value.at(-1)?.timestamp_s ?? -1
   }
 
+  function hasPlaybackBuffer(video) {
+    return analysisFinished || latestFrameTime() - video.currentTime >= PLAYBACK_BUFFER_SECONDS
+  }
+
   function pauseVideo() {
     const video = videoElement.value
     if (video && !video.paused) {
@@ -81,7 +87,7 @@ export function useProgressivePlayback({ videoElement, drawing, message, onTime 
       waitingForAnalysis.value = true
       pauseVideo()
       if (video.currentTime > limit + 0.05) video.currentTime = limit
-      message.value = 'Video analiz edilen son karede bekliyor; yeni kareler gelince devam edecek.'
+      message.value = 'Oynatmaya devam etmek için birkaç saniyelik işlenmiş görüntü hazırlanıyor.'
     }
   }
 
@@ -100,8 +106,13 @@ export function useProgressivePlayback({ videoElement, drawing, message, onTime 
   }
 
   function onVideoPlay() {
-    if (!progressive) return
+    const video = videoElement.value
+    if (!video || !progressive) return
     userPaused = false
+    if (waitingForAnalysis.value && !hasPlaybackBuffer(video)) {
+      pauseVideo()
+      return
+    }
     waitingForAnalysis.value = false
     pauseAtProcessedFrame()
   }
@@ -109,7 +120,7 @@ export function useProgressivePlayback({ videoElement, drawing, message, onTime 
   async function resumeWhenReady() {
     const video = videoElement.value
     if (!video || !progressive || !waitingForAnalysis.value || userPaused) return
-    if (!analysisFinished && latestFrameTime() <= video.currentTime + 0.1) return
+    if (!hasPlaybackBuffer(video)) return
     waitingForAnalysis.value = false
     try {
       await video.play()
