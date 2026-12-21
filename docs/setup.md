@@ -1,115 +1,88 @@
-# Windows PowerShell ile yerel kurulum
+# Windows'ta yerel kurulum
 
-Komutlar `visionlog` depo kökündeki PowerShell terminalinden çalıştırılır.
-Raporda geliştirme için Python 3.12 ve Node.js 22.18 planlanmıştır. Önce
-sürümleri kontrol edin:
+Python (önerilen sürüm 3.12), Node.js 22.12 veya üzeri ve PostgreSQL
+gerekir. Komutları PowerShell'de proje kökünden çalıştırın.
 
-```powershell
-py -3.12 --version
-node --version
-npm --version
-```
+## 1. Bağımlılıkları kurun
 
-Komut bulunamıyorsa ilgili sürüm kurulmadan sonraki kuruluma geçmeyin.
-Bilgisayarınızdaki mevcut `.venv` farklı bir Python sürümüyle oluşturulmuş
-olabilir; sürümünü kontrol etmeden Python 3.12 ortamı saymayın ve otomatik
-silmeyin. Aşağıdaki sanal ortam oluşturma adımı, `.venv` bulunmayan yeni bir
-çalışma kopyası içindir.
+Mevcut bir `.venv` varsa ilk komutu atlayın. Görüntü işleme paketleri
+video analizi için gereklidir ve büyük dosyalar indirebilir.
 
-## Backend
-
-API'yi başlatmadan önce aşağıdaki PostgreSQL bölümüne göre `backend/.env`
-dosyasını hazırlayın. `--reload` alt sürecinin aynı ayarları kullanması için
-komutta `--env-file backend/.env` açıkça verilir.
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --env-file backend/.env --host 127.0.0.1 --port 8000
-```
-
-API sağlık kontrolü: http://127.0.0.1:8000/health
-
-API belgeleri: http://127.0.0.1:8000/docs
-
-Testleri ayrı bir PowerShell terminalinde, yine depo kökünden çalıştırın:
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -c backend\pytest.ini backend\tests
-```
-
-Görüntü işleme paketleri yalnızca bu modüllerde çalışan üyeler tarafından
-gerektiğinde kurulacaktır:
-
-```powershell
+~~~powershell
+py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements-vision.txt
-```
+npm --prefix frontend ci
+~~~
 
-Model paketleri büyük bağımlılıklar indirebilir. PyTorch/CUDA uyumu
-kullanılacak bilgisayarda ayrıca kontrol edilmelidir. Geometri modülünü
-denemek için görüntü işleme paketleri gerekmez.
+## 2. PostgreSQL bağlantısını hazırlayın
 
-## PostgreSQL ve yerel ayarlar
+**Yeni kurulumda** pgAdmin üzerinden giriş yetkisi ve parolası olan
+`visionlog_user` rolünü oluşturun. Sahibi bu rol olan `visionlog_dev`
+veritabanını oluşturun. Tabloları uygulama kullanıcısıyla kurun.
 
-Sude, geliştirme için ayrı `visionlog_dev` veritabanını ve sınırlı yetkili
-uygulama kullanıcısını hazırlayacaktır. `backend/.env.example` yalnızca
-örnektir; gerçek bilgiler `backend/.env` içinde tutulur ve Git'e eklenmez.
-Veritabanı bağlantısı ve `schema.sql` entegrasyon dalındadır. `backend/.env`
-dosyasını yerel olarak hazırlayıp `schema.sql` tablolarını geliştirme veritabanına
-uyguladıktan sonra API'yi depo kökünden bir terminalde başlatın:
+~~~powershell
+psql -h localhost -U visionlog_user -d visionlog_dev -v ON_ERROR_STOP=1 -f backend/app/db/schema.sql
+~~~
 
-```powershell
+**Mevcut kurulumda** yeni veritabanı oluşturmayın. Eski bir şema
+kullanıyorsanız [geçiş dosyalarından](../backend/app/db/migrations)
+yalnızca eksik olanları numara sırasıyla aynı veritabanına uygulayın.
+Yeni kurulumda bu adımı atlayın.
+
+`backend/.env` yoksa [örnek ayarları](../backend/.env.example) aynı
+klasöre `.env` adıyla kopyalayın. `DATABASE_URL` değerini yerel bağlantı
+bilgilerinizle güncelleyin. `.env` dosyasını paylaşmayın.
+`STORAGE_DIR=storage` ayarıyla API ve analiz işlemi proje kökündeki
+aynı `storage` klasörünü kullanır.
+
+## 3. İlk kullanıcıyı oluşturun
+
+Giriş hesabınız varsa bu adımı atlayın. Aşağıdaki komut video yükleyip
+analiz başlatabilen bir yönetici hesabı oluşturur. Terminal istediğinde
+en az 12 karakterlik bir parola girin ve tekrarlayın.
+
+~~~powershell
+.\.venv\Scripts\python.exe backend\scripts\create_user.py --email kisi@visionlog.local --name "Ad Soyad" --role business_admin
+~~~
+
+## 4. Uygulamayı başlatın
+
+Her komut bloğunu proje kökünde açtığınız ayrı bir terminalde çalıştırın.
+Uygulamayı kullanırken üç terminali de açık tutun.
+
+**Terminal 1 — API**
+
+~~~powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --env-file backend/.env --host 127.0.0.1 --port 8000
-```
+~~~
 
-Worker'ı ikinci terminalde depo kökünden başlatın:
+**Terminal 2 — Video analizi (worker)**
 
-```powershell
+~~~powershell
 Set-Location backend
 ..\.venv\Scripts\python.exe -m app.worker.runner
-```
+~~~
 
-Worker terminalini `backend` klasöründen başlatın. Tek sıradaki işi denemek için
-`..\.venv\Scripts\python.exe -m app.worker.runner --once` kullanılabilir.
-`STORAGE_DIR=storage` değeri depo kökündeki `storage/` dizinine çözülür; API ve
-worker aynı dizini kullanır. Yerel veritabanında sahte kişi kareleriyle olay
-ve kanıt akışı, sentetik MP4 ile gerçek modelin olaysız analiz tamamlaması
-test edildi. Gerçek kişi/ihlal klibi ve tarayıcı akışı henüz denenmedi.
+**Terminal 3 — Web arayüzü**
 
-## Frontend
+~~~powershell
+npm --prefix frontend run dev
+~~~
 
-Mevcut `visionlog_dev` veritabanına kullanıcı tablolarını bir kez ekleyin:
+[VisionLog'u açın](http://127.0.0.1:5173) ve oluşturduğunuz hesapla giriş
+yapın. Kullanım izniniz olan kısa bir MP4 yükleyin, bir bölge çizip
+kaydedin ve analizi başlatın.
 
-```powershell
-Set-Location backend
-psql -U postgres -d visionlog_dev -f app/db/migrations/003_user_login.sql
-..\.venv\Scripts\python.exe scripts/create_user.py --email kisi@visionlog.local --name "Ad Soyad" --role business_admin
-```
+- Giriş ekranı sunucuya ulaşamıyorsa [API durumunu](http://127.0.0.1:8000/health)
+  kontrol edin. Bu adres veritabanı bağlantısını doğrulamaz.
+- Analiz **Sırada** kalırsa ikinci terminalde worker'ın çalıştığını kontrol edin.
+  İlk analizde `yolov8n.pt` modelini indirmek için internet bağlantısı gerekebilir.
 
-Yeni kullanıcı komutunda parola terminalde gizli olarak istenir. Tamamen yeni
-veritabanında `app/db/schema.sql` kullanıldıysa ayrıca geçiş çalıştırmaya gerek yoktur.
-Giriş ekranı ve API aynı yerel veritabanına bağlanır. Gerçek fabrika verileri için
-işletme bazında veri ayrımı ve ek erişim denetimleri tamamlanmalıdır.
+## İsteğe bağlı kontroller
 
-Node.js 22.18 hazır olduğunda depo kökündeki PowerShell terminalinden:
-
-```powershell
-Set-Location frontend
-npm install
-npm run dev
-```
-
-Adres: http://127.0.0.1:5173. Entegrasyon dalında kilit dosyası vardır;
-kurulumda `npm ci` kullanılır. Derleme kontrolü `npm run build` ile yapılır.
-`node_modules` ve `dist` Git'e eklenmez. Vite geliştirme ortamında `/health`
-ve `/api` isteklerini yerel FastAPI sunucusuna yönlendirir. API ve arayüz için
-ayrı terminaller gerekir.
-
-## Veri ve çalışma dosyaları
-
-`storage/`, `datasets/`, `artifacts/` ve `runs/` gerektiğinde yerel olarak
-oluşturulur; Git'e eklenmez. Yalnızca kullanımına izin verilen video ve veri
-kaynakları kullanılır; kaynak ve test ayrımı `docs/data.md` içinde kaydedilir.
-İlk başarılı entegrasyonda kesin paket sürümleri ve demo bilgisayarının
-özellikleri not edilir. Gereksinim dosyalarındaki aralıklar doğrulanmış kilit
-sürümleri değildir.
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -c backend\pytest.ini backend\tests
+npm --prefix frontend test
+npm --prefix frontend run build
+~~~
