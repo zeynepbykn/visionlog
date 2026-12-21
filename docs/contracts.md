@@ -119,7 +119,7 @@ senaryolarının uygulanmış API listesi değildir.
 | Önizleme | `GET /api/videos/{video_id}/preview` | Hazırsa görsel; hazır değilse açık hata |
 | Bölge kaydet | `POST /api/videos/{video_id}/zones` | JSON: `name`, `points`; yanıtta `id`, `video_id`, `name`, `points` |
 | Bölgeleri listele | `GET /api/videos/{video_id}/zones` | Videoya bağlı bölge listesi |
-| Analiz başlat | `POST /api/analyses` | JSON: `video_id`; yanıtta `id`, `status` |
+| Analiz başlat | `POST /api/analyses` | JSON: `video_id`, `zone_id`; yalnızca seçilen bölge işlenir |
 | Analiz durdur | `POST /api/analyses/{analysis_id}/cancel` | İptal isteği; henüz uygulanmadı |
 | Durum sorgula | `GET /api/analyses/{analysis_id}` | Analizin güncel durumu |
 | Olayları listele | `GET /api/analyses/{analysis_id}/events` | Analize ait olaylar |

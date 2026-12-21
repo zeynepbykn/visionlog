@@ -49,6 +49,12 @@ function selectVideo(event) {
     return
   }
 
+  if (!file.size || file.size > 500 * 1024 * 1024) {
+    event.target.value = ''
+    message.value = file.size ? 'Video boyutu 500 MiB sınırını aşıyor.' : 'Seçilen dosya boş.'
+    return
+  }
+
   if (videoUrl.value) URL.revokeObjectURL(videoUrl.value)
   videoUrl.value = URL.createObjectURL(file)
   videoName.value = file.name
@@ -73,7 +79,7 @@ function selectVideo(event) {
 }
 
 async function uploadSelectedVideo() {
-  if (!selectedFile.value || uploading.value) return
+  if (!selectedFile.value || !videoReady.value || uploading.value) return
 
   uploading.value = true
   message.value = 'Video sunucuya yükleniyor.'
@@ -306,7 +312,7 @@ onBeforeUnmount(() => {
 
     <label for="video-file">MP4 video</label>
     <input id="video-file" type="file" accept=".mp4,video/mp4" :disabled="uploading || saving" @change="selectVideo" />
-    <button type="button" :disabled="!selectedFile || uploadedVideoId !== null || uploading || saving" @click="uploadSelectedVideo">
+    <button type="button" :disabled="!selectedFile || !videoReady || uploadedVideoId !== null || uploading || saving" @click="uploadSelectedVideo">
       {{ uploading ? 'Yükleniyor…' : 'Videoyu yükle' }}
     </button>
     <p v-if="uploadedVideoId !== null">Sunucudaki video kimliği: {{ uploadedVideoId }}</p>
@@ -314,7 +320,7 @@ onBeforeUnmount(() => {
     <div v-if="videoUrl" class="preview">
       <p>{{ videoName }}</p>
       <label for="shape-mode">Bölge şekli</label>
-      <select id="shape-mode" :value="shape" :disabled="savedZoneId !== null" @change="changeShape">
+      <select id="shape-mode" :value="shape" :disabled="saving || savedZoneId !== null" @change="changeShape">
         <option value="rectangle">Dikdörtgen (iki köşe)</option>
         <option value="polygon">Çokgen (köşeleri sırayla seç)</option>
       </select>
@@ -327,7 +333,7 @@ onBeforeUnmount(() => {
         <video
           ref="videoElement"
           :src="videoUrl"
-          preload="metadata"
+          preload="auto"
           muted
           controls
           playsinline
@@ -336,7 +342,7 @@ onBeforeUnmount(() => {
           @seeked="onPlaybackProgress"
           @pause="onVideoPause"
           @play="onVideoPlay"
-          @error="message = 'Video önizlemesi açılamadı.'"
+          @error="videoReady = false; message = 'Video önizlemesi açılamadı.'"
         />
         <svg
           class="zone-layer"

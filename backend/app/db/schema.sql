@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS zones (
 CREATE TABLE IF NOT EXISTS analyses (
     id SERIAL PRIMARY KEY,
     video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    zone_id INTEGER REFERENCES zones(id) ON DELETE SET NULL,
     status TEXT NOT NULL DEFAULT 'queued'   -- queued, running, completed, failed, cancelled
         CHECK (status IN ('queued', 'running', 'completed', 'failed', 'cancelled')),
     error_message TEXT,                     -- Analiz hata verirse sebebi buraya yazılır

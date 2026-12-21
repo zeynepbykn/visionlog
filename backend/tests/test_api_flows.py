@@ -19,11 +19,11 @@ def existing_api_contract_user():
     app.dependency_overrides.pop(require_user, None)
 
 
-def test_video_zone_analysis_contract_flow():
+def test_video_zone_analysis_contract_flow(mp4_bytes):
     # 1. Video yükleme ve yanıtta fiziksel dosya yolu gizliliği
     res_video = client.post(
         "/api/videos",
-        files={"file": ("test_clip.mp4", b"fake-mp4-bytes", "video/mp4")},
+        files={"file": ("test_clip.mp4", mp4_bytes, "video/mp4")},
     )
     assert res_video.status_code == 201
     video_data = res_video.json()
@@ -50,15 +50,19 @@ def test_video_zone_analysis_contract_flow():
         )
         assert res_zone.status_code == 201
 
+        payload = {"video_id": video_id, "zone_id": res_zone.json()["id"]}
+        assert client.post("/api/analyses", json={"video_id": video_id}).status_code == 422
+        assert client.post("/api/analyses", json={**payload, "zone_id": -1}).status_code == 422
+
         # 3. İlk analiz başlatma -> 201 queued
-        res_analysis_1 = client.post("/api/analyses", json={"video_id": video_id})
+        res_analysis_1 = client.post("/api/analyses", json=payload)
         assert res_analysis_1.status_code == 201
         analysis_data = res_analysis_1.json()
         analysis_id = analysis_data["id"]
         assert analysis_data["status"] == "queued"
 
         # 4. Aktif analiz varken ikinci analiz -> 409 Conflict
-        res_analysis_2 = client.post("/api/analyses", json={"video_id": video_id})
+        res_analysis_2 = client.post("/api/analyses", json=payload)
         assert res_analysis_2.status_code == 409
 
         # 5. Olay listeleme -> 200 OK

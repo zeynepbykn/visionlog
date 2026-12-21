@@ -6,3 +6,4 @@ python-multipart>=0.0.18,<1
 psycopg[binary]>=3.2,<4
 python-dotenv>=1.0,<2 
 #surum kısıtlamaları entegrasyonu korur
+opencv-python>=4.10,<5

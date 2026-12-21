@@ -23,6 +23,13 @@ def create_analysis(payload: AnalysisCreate):
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Video bulunamadı.")
 
+            cur.execute(
+                "SELECT id FROM zones WHERE id = %s AND video_id = %s",
+                (payload.zone_id, payload.video_id),
+            )
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=422, detail="Seçilen bölge bu videoya ait değil.")
+
             # 2. Tek aktif analiz kuralı: Sırada veya çalışan başka analiz varsa 409 dön
             cur.execute(
                 """
@@ -40,11 +47,11 @@ def create_analysis(payload: AnalysisCreate):
             # 3. Yeni analiz kaydını 'queued' durumuyla oluştur
             cur.execute(
                 """
-                INSERT INTO analyses (video_id, status)
-                VALUES (%s, 'queued')
-                RETURNING id, video_id, status, error_message, started_at, finished_at, created_at
+                INSERT INTO analyses (video_id, zone_id, status)
+                VALUES (%s, %s, 'queued')
+                RETURNING id, video_id, zone_id, status, error_message, started_at, finished_at, created_at
                 """,
-                (payload.video_id,),
+                (payload.video_id, payload.zone_id),
             )
             analysis = cur.fetchone()
         conn.commit()
@@ -59,7 +66,7 @@ def get_analysis(analysis_id: int):
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, video_id, status, error_message, started_at, finished_at, created_at
+                SELECT id, video_id, zone_id, status, error_message, started_at, finished_at, created_at
                 FROM analyses
                 WHERE id = %s
                 """,

@@ -22,7 +22,7 @@ def claim_queued_analysis(analysis_id: int | None = None) -> dict[str, int] | No
     """Bir işi kilitleyip running yapar; ikinci worker aynı işi alamaz."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            query = "SELECT id, video_id FROM analyses WHERE status = 'queued'"
+            query = "SELECT id, video_id, zone_id FROM analyses WHERE status = 'queued'"
             params = ()
             if analysis_id is not None:
                 query += " AND id = %s"
@@ -40,17 +40,17 @@ def claim_queued_analysis(analysis_id: int | None = None) -> dict[str, int] | No
     return analysis
 
 
-def load_video_and_zones(video_id: int) -> tuple[str, list[dict[str, Any]]]:
+def load_video_and_zones(video_id: int, zone_id: int | None) -> tuple[str, list[dict[str, Any]]]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT file_path FROM videos WHERE id = %s", (video_id,))
             video = cur.fetchone()
             if video is None:
                 raise ValueError("Analizin videosu bulunamadı")
-            cur.execute("SELECT id, points FROM zones WHERE video_id = %s ORDER BY id", (video_id,))
+            cur.execute("SELECT id, points FROM zones WHERE video_id = %s AND id = %s", (video_id, zone_id))
             zones = cur.fetchall()
     if not zones:
-        raise ValueError("Video için kaydedilmiş bölge yok")
+        raise ValueError("Seçilen bölge bulunamadı")
     return video["file_path"], zones
 
 
@@ -170,7 +170,7 @@ class FrameSink:
 
 
 def run_analysis(analysis: dict[str, int], tracker_factory: Any = None, on_event: Any = None) -> None:
-    video_path, zones = load_video_and_zones(analysis["video_id"])
+    video_path, zones = load_video_and_zones(analysis["video_id"], analysis["zone_id"])
     organization_id = int(os.getenv("DEFAULT_ORG_ID", "1"))
     if tracker_factory is None:
         from app.vision.person_tracker import PersonTracker

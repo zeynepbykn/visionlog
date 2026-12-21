@@ -35,7 +35,7 @@ def test_event_sink_closes_the_row_created_for_the_same_event(monkeypatch, tmp_p
 
 def test_worker_marks_success_and_failure(monkeypatch):
     statuses = []
-    monkeypatch.setattr(runner, "claim_queued_analysis", lambda: {"id": 12, "video_id": 5})
+    monkeypatch.setattr(runner, "claim_queued_analysis", lambda: {"id": 12, "video_id": 5, "zone_id": 7})
     monkeypatch.setattr(runner, "update_analysis_status", lambda *args: statuses.append(args))
     monkeypatch.setattr(runner, "run_analysis", lambda analysis: None)
     assert runner.run_once() is True
@@ -74,7 +74,7 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     monkeypatch.setattr(
         runner,
         "load_video_and_zones",
-        lambda video_id: ("ornek.mp4", [{"id": 7, "points": [[0.1, 0.1], [0.5, 0.1], [0.5, 0.9], [0.1, 0.9]]}]),
+        lambda video_id, zone_id: ("ornek.mp4", [{"id": 7, "points": [[0.1, 0.1], [0.5, 0.1], [0.5, 0.9], [0.1, 0.9]]}]),
     )
     monkeypatch.setenv("DEFAULT_ORG_ID", "1")
 
@@ -88,7 +88,7 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     monkeypatch.setattr(runner, "FrameSink", FakeFrameSink)
 
     runner.run_analysis(
-        {"id": 12, "video_id": 5},
+        {"id": 12, "video_id": 5, "zone_id": 7},
         tracker_factory=FakeTracker,
         on_event=lambda event, frame: events.append(event),
     )

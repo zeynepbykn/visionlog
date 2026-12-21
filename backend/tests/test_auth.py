@@ -42,7 +42,7 @@ def test_login_session_roles_and_logout():
             assert result.json()["role"] == "viewer"
             assert client.get('/api/auth/me').json()["email"] == email
             assert client.get('/api/videos').status_code == 200
-            assert client.post('/api/analyses', json={"video_id": 1}).status_code == 403
+            assert client.post('/api/analyses', json={"video_id": 1, "zone_id": 7}).status_code == 403
             assert client.put('/api/events/1/review', json={"decision": "confirmed", "note": ""}).status_code == 403
             assert client.post('/api/auth/logout').status_code == 204
             assert client.get('/api/auth/me').status_code == 401

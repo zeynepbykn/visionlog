@@ -11,6 +11,7 @@ class AnalysisCreate(BaseModel):
     """POST /api/analyses isteğinde frontend'den beklenen gövde."""
 
     video_id: int
+    zone_id: int
 
 
 class AnalysisResponse(BaseModel):
@@ -18,6 +19,7 @@ class AnalysisResponse(BaseModel):
 
     id: int
     video_id: int
+    zone_id: int | None = None
     status: AnalysisStatus          # queued, running, completed, failed, cancelled
     error_message: str | None = None
     started_at: datetime | None = None

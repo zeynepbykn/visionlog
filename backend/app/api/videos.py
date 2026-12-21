@@ -1,6 +1,5 @@
 """Video yükleme ve listeleme endpoint'leri (/api/videos)."""
 
-import shutil
 import uuid
 from pathlib import Path
 
@@ -20,32 +19,61 @@ STORAGE_DIR = get_storage_dir()
 VIDEOS_DIR = STORAGE_DIR / "videos"
 
 
+MAX_VIDEO_BYTES = 500 * 1024 * 1024
+
+
+def validate_video(path: Path) -> None:
+    import cv2
+
+    with path.open("rb") as stream:
+        header = stream.read(12)
+    if header[4:8] != b"ftyp":
+        raise HTTPException(400, "Geçerli bir MP4 dosyası seçin.")
+
+    capture = cv2.VideoCapture(str(path))
+    try:
+        if not capture.isOpened() or not capture.read()[0]:
+            raise HTTPException(400, "Video okunamadı. Başka bir MP4 dosyası seçin.")
+    finally:
+        capture.release()
+
+
 @router.post("", response_model=VideoResponse, status_code=201, dependencies=[Depends(require_editor)])
 def upload_video(file: UploadFile = File(...)):
     """Yeni video yükler, storage/videos/ klasörüne kaydeder ve DB'ye yazar."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="Dosya adı boş olamaz.")
 
+    if Path(file.filename).suffix.lower() != ".mp4":
+        raise HTTPException(400, "Yalnızca MP4 dosyası yükleyebilirsiniz.")
+    if file.size is not None and file.size > MAX_VIDEO_BYTES:
+        raise HTTPException(413, "Video boyutu 500 MiB sınırını aşıyor.")
+
     VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
+    saved_path = VIDEOS_DIR / f"{uuid.uuid4().hex}.mp4"
+    try:
+        with saved_path.open("wb") as buffer:
+            while chunk := file.file.read(1024 * 1024):
+                if buffer.tell() + len(chunk) > MAX_VIDEO_BYTES:
+                    raise HTTPException(413, "Video boyutu 500 MiB sınırını aşıyor.")
+                buffer.write(chunk)
+        validate_video(saved_path)
 
-    safe_name = f"{uuid.uuid4().hex}_{Path(file.filename).name}"
-    saved_path = VIDEOS_DIR / safe_name
-
-    with saved_path.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    with get_connection() as conn:
-        with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                INSERT INTO videos (filename, file_path, status)
-                VALUES (%s, %s, 'uploaded')
-                RETURNING id, filename, status, created_at
-                """,
-                (file.filename, str(saved_path)),
-            )
-            video = cur.fetchone()
-        conn.commit()
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cur:
+                cur.execute(
+                    """
+                    INSERT INTO videos (filename, file_path, status)
+                    VALUES (%s, %s, 'uploaded')
+                    RETURNING id, filename, status, created_at
+                    """,
+                    (file.filename, str(saved_path)),
+                )
+                video = cur.fetchone()
+            conn.commit()
+    except Exception:
+        saved_path.unlink(missing_ok=True)
+        raise
 
     return video
 

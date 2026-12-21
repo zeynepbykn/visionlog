@@ -113,7 +113,7 @@ async function startSelectedAnalysis() {
   analysisError.value = ''
   selectedEvent.value = null
   try {
-    const analysis = await startAnalysis(currentVideoId)
+    const analysis = await startAnalysis(currentVideoId, savedZoneId.value)
     if (uploadedVideoId.value !== currentVideoId) return
     analysisId.value = analysis.id
     analysisStatus.value = analysis.status

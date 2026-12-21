@@ -14,10 +14,10 @@ export function createZone(videoId, name, points) {
   })
 }
 
-export function startAnalysis(videoId) {
+export function startAnalysis(videoId, zoneId) {
   return apiRequest('/api/analyses', {
     method: 'POST',
-    json: { video_id: videoId },
+    json: { video_id: videoId, zone_id: zoneId },
     messages: { 409: 'Önceki analiz sürüyor veya sırada bekliyor. Tamamlandığında tekrar deneyin.' },
   })
 }

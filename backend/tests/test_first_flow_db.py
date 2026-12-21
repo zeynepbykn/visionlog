@@ -50,12 +50,12 @@ class FakeTracker:
             )
 
 
-def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path):
+def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path, mp4_bytes):
     monkeypatch.setenv("STORAGE_DIR", str(tmp_path))
     monkeypatch.setenv("DEFAULT_ORG_ID", "1")
     uploaded = client.post(
         "/api/videos",
-        files={"file": ("fake.mp4", b"fake-mp4-bytes", "video/mp4")},
+        files={"file": ("fake.mp4", mp4_bytes, "video/mp4")},
     )
     assert uploaded.status_code == 201
     video_id = uploaded.json()["id"]
@@ -72,11 +72,18 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
         )
         assert zone.status_code == 201
 
-        created = client.post("/api/analyses", json={"video_id": video_id})
+        # Aynı alan ikinci kez kaydedilse bile yalnızca seçilen bölge işlenmeli.
+        other = client.post(
+            f"/api/videos/{video_id}/zones",
+            json={"name": "Diğer bölge", "points": zone.json()["points"]},
+        )
+        assert other.status_code == 201
+        payload = {"video_id": video_id, "zone_id": zone.json()["id"]}
+        created = client.post("/api/analyses", json=payload)
         assert created.status_code == 201
         analysis_id = created.json()["id"]
         claimed = runner.claim_queued_analysis(analysis_id)
-        assert claimed == {"id": analysis_id, "video_id": video_id}
+        assert claimed == {"id": analysis_id, **payload}
         runner.run_analysis(claimed, tracker_factory=FakeTracker)
         runner.update_analysis_status(analysis_id, "completed")
 
