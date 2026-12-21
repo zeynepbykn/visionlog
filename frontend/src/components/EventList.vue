@@ -128,7 +128,8 @@ watch(() => props.refreshToken, () => loadEvents(true))
       Bu video anına kadar gösterilecek olay bulunmamaktadır.
     </p>
 
-    <table v-else class="event-table">
+    <div v-else class="event-scroll" role="region" aria-label="Olay tablosu" tabindex="0">
+      <table class="event-table">
       <thead>
         <tr>
           <th scope="col">Olay Türü</th>
@@ -165,7 +166,8 @@ watch(() => props.refreshToken, () => loadEvents(true))
           </td>
         </tr>
       </tbody>
-    </table>
+      </table>
+    </div>
   </section>
 </template>
 
@@ -180,11 +182,14 @@ watch(() => props.refreshToken, () => loadEvents(true))
 }
 .controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
+.event-scroll { overflow-x: auto; }
 .event-table {
   width: 100%;
+  min-width: 650px;
   border-collapse: collapse;
 }
 .event-table th,

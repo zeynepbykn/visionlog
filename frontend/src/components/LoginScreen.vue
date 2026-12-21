@@ -26,8 +26,8 @@ async function submit() {
 <template>
   <main class="login-page">
     <form class="login-card" @submit.prevent="submit">
-      <h1>VisionLog</h1>
-      <p>Olay inceleme uygulamasına giriş yapın.</p>
+      <h1>Giriş yap</h1>
+      <p>VisionLog hesabınızla devam edin.</p>
       <label for="login-email">E-posta</label>
       <input id="login-email" v-model.trim="email" type="email" autocomplete="username" required />
       <label for="login-password">Parola</label>

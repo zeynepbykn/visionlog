@@ -1,0 +1,338 @@
+[
+  {
+    "name": "Product",
+    "columns": [
+      {
+        "title": "Product",
+        "links": [
+          {
+            "label": "AI Apps",
+            "href": "https://www.appsmith.com/ai/low-code",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-4.svg"
+          },
+          {
+            "label": "Workflows",
+            "href": "https://www.appsmith.com/workflows",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-5.svg"
+          },
+          {
+            "label": "Integrations",
+            "href": "https://www.appsmith.com/integration",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-6.svg"
+          },
+          {
+            "label": "UI Widgets",
+            "href": "https://www.appsmith.com/widgets",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-7.svg"
+          },
+          {
+            "label": "Templates",
+            "href": "https://www.appsmith.com/templates",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-8.svg"
+          },
+          {
+            "label": "Changelog",
+            "href": "https://github.com/appsmithorg/appsmith/releases",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-9.svg"
+          }
+        ]
+      },
+      {
+        "title": "",
+        "links": [
+          {
+            "label": "AI Apps",
+            "href": "https://www.appsmith.com/ai/low-code",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-4.svg"
+          },
+          {
+            "label": "Workflows",
+            "href": "https://www.appsmith.com/workflows",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-5.svg"
+          },
+          {
+            "label": "Integrations",
+            "href": "https://www.appsmith.com/integration",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-6.svg"
+          },
+          {
+            "label": "UI Widgets",
+            "href": "https://www.appsmith.com/widgets",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-7.svg"
+          },
+          {
+            "label": "Templates",
+            "href": "https://www.appsmith.com/templates",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-8.svg"
+          },
+          {
+            "label": "Changelog",
+            "href": "https://github.com/appsmithorg/appsmith/releases",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-9.svg"
+          }
+        ]
+      },
+      {
+        "title": "Features",
+        "links": [
+          {
+            "label": "Appsmith overview",
+            "href": "https://www.youtube.com/watch?v=jhyDI0e1o08",
+            "icon": null
+          },
+          {
+            "label": "Appsmith workflows",
+            "href": "https://www.youtube.com/watch?v=b0DvdhAoJc4",
+            "icon": null
+          },
+          {
+            "label": "Start building for free \u2197",
+            "href": "https://www.appsmith.com/pricing",
+            "icon": null
+          }
+        ]
+      }
+    ],
+    "features": [
+      {
+        "src": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-10.avif",
+        "label": "Appsmith overview",
+        "href": "https://www.youtube.com/watch?v=jhyDI0e1o08"
+      },
+      {
+        "src": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-11.avif",
+        "label": "Appsmith workflows",
+        "href": "https://www.youtube.com/watch?v=b0DvdhAoJc4"
+      }
+    ]
+  },
+  {
+    "name": "Solutions",
+    "columns": [
+      {
+        "title": "Solutions",
+        "links": [
+          {
+            "label": "Customer support",
+            "href": "https://www.appsmith.com/solution/customer-support",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-12.svg"
+          },
+          {
+            "label": "Customer 360",
+            "href": "https://www.appsmith.com/customer-360-get-started",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-13.svg"
+          },
+          {
+            "label": "IT automation",
+            "href": "https://www.appsmith.com/solution/it-automation",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-14.svg"
+          },
+          {
+            "label": "Application extensions",
+            "href": "https://www.appsmith.com/solution/enterprise-app-extensions",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-6.svg"
+          },
+          {
+            "label": "All use cases",
+            "href": "https://www.appsmith.com/use-cases",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-15.svg"
+          },
+          {
+            "label": "Customers",
+            "href": "https://www.appsmith.com/customers",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-16.svg"
+          },
+          {
+            "label": "For Enterprises",
+            "href": "https://www.appsmith.com/why-appsmith-enterprise",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-17.svg"
+          },
+          {
+            "label": "Financial services",
+            "href": "https://www.appsmith.com/industry/financial-services",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-18.svg"
+          },
+          {
+            "label": "Education",
+            "href": "https://www.appsmith.com/industry/education",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-19.svg"
+          }
+        ]
+      },
+      {
+        "title": "By use case",
+        "links": [
+          {
+            "label": "Customer support",
+            "href": "https://www.appsmith.com/solution/customer-support",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-12.svg"
+          },
+          {
+            "label": "Customer 360",
+            "href": "https://www.appsmith.com/customer-360-get-started",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-13.svg"
+          },
+          {
+            "label": "IT automation",
+            "href": "https://www.appsmith.com/solution/it-automation",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-14.svg"
+          },
+          {
+            "label": "Application extensions",
+            "href": "https://www.appsmith.com/solution/enterprise-app-extensions",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-6.svg"
+          },
+          {
+            "label": "All use cases",
+            "href": "https://www.appsmith.com/use-cases",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-15.svg"
+          },
+          {
+            "label": "Customers",
+            "href": "https://www.appsmith.com/customers",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-16.svg"
+          },
+          {
+            "label": "For Enterprises",
+            "href": "https://www.appsmith.com/why-appsmith-enterprise",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-17.svg"
+          }
+        ]
+      },
+      {
+        "title": "By industry",
+        "links": [
+          {
+            "label": "Financial services",
+            "href": "https://www.appsmith.com/industry/financial-services",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-18.svg"
+          },
+          {
+            "label": "Education",
+            "href": "https://www.appsmith.com/industry/education",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-19.svg"
+          }
+        ]
+      },
+      {
+        "title": "Features",
+        "links": [
+          {
+            "label": "GSK case study",
+            "href": "https://www.appsmith.com/case-studies/gsk",
+            "icon": null
+          },
+          {
+            "label": "Strapi case study",
+            "href": "https://www.appsmith.com/case-studies/strapi",
+            "icon": null
+          },
+          {
+            "label": "Start building for free \u2197",
+            "href": "https://www.appsmith.com/pricing",
+            "icon": null
+          }
+        ]
+      }
+    ],
+    "features": [
+      {
+        "src": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-20.avif",
+        "label": "GSK case study",
+        "href": "https://www.appsmith.com/case-studies/gsk"
+      },
+      {
+        "src": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-21.avif",
+        "label": "Strapi case study",
+        "href": "https://www.appsmith.com/case-studies/strapi"
+      }
+    ]
+  },
+  {
+    "name": "Resources",
+    "columns": [
+      {
+        "title": "Resources",
+        "links": [
+          {
+            "label": "Resource library",
+            "href": "https://www.appsmith.com/resources",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-22.svg"
+          },
+          {
+            "label": "Developer docs",
+            "href": "https://docs.appsmith.com/",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-23.svg"
+          },
+          {
+            "label": "Low code guide",
+            "href": "https://www.appsmith.com/low-code-for-developers",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-24.svg"
+          },
+          {
+            "label": "Blog",
+            "href": "https://www.appsmith.com/blog",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-25.svg"
+          }
+        ]
+      },
+      {
+        "title": "",
+        "links": [
+          {
+            "label": "Resource library",
+            "href": "https://www.appsmith.com/resources",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-22.svg"
+          },
+          {
+            "label": "Developer docs",
+            "href": "https://docs.appsmith.com/",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-23.svg"
+          },
+          {
+            "label": "Low code guide",
+            "href": "https://www.appsmith.com/low-code-for-developers",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-24.svg"
+          },
+          {
+            "label": "Blog",
+            "href": "https://www.appsmith.com/blog",
+            "icon": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-25.svg"
+          }
+        ]
+      },
+      {
+        "title": "Features",
+        "links": [
+          {
+            "label": "The Ultimate Low-Code Buying Guide for Enterprises",
+            "href": "https://www.appsmith.com/ultimate-low-code-buying-guide",
+            "icon": null
+          },
+          {
+            "label": "Beyond the hype - AI use cases that are delivering real business value",
+            "href": "https://www.appsmith.com/beyond-the-hype-ai-ebook-download",
+            "icon": null
+          },
+          {
+            "label": "Start building for free \u2197",
+            "href": "https://www.appsmith.com/pricing",
+            "icon": null
+          }
+        ]
+      }
+    ],
+    "features": [
+      {
+        "src": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-26.avif",
+        "label": "The Ultimate Low-Code Buying Guide for Enterprises",
+        "href": "https://www.appsmith.com/ultimate-low-code-buying-guide"
+      },
+      {
+        "src": "https://assets.21st.dev/42nd/studio/5cf8b660bc2f4765aee1b2f113a3f199132bb11c819328edea96403b01eb948c/assets/asset-27.avif",
+        "label": "Beyond the hype - AI use cases that are delivering real business value",
+        "href": "https://www.appsmith.com/beyond-the-hype-ai-ebook-download"
+      }
+    ]
+  }
+]

@@ -20,7 +20,7 @@ const points = ref([])
 const shape = ref('rectangle')
 const rectangleStart = ref(null)
 const drawing = ref(true)
-const message = ref('Önizleme için bir MP4 dosyası seçin.')
+const message = ref('')
 
 const {
   analysisFrames, activeDetections, resetPlayback, onPlaybackProgress,
@@ -83,7 +83,7 @@ async function uploadSelectedVideo() {
     const video = await uploadVideo(selectedFile.value)
     if (!Number.isInteger(video?.id)) throw new Error('Sunucu video kimliği döndürmedi.')
     uploadedVideoId.value = video.id
-    message.value = `Video sunucuya yüklendi (kimlik: ${video.id}). Bölgeyi kaydedebilirsiniz.`
+    message.value = 'Video yüklendi. Bölgeyi kaydedebilirsiniz.'
   } catch (error) {
     message.value = `Video yüklenemedi: ${error.message}`
   } finally {
@@ -110,7 +110,7 @@ async function saveZone() {
     const zone = await createZone(uploadedVideoId.value, name, points.value)
     if (!Number.isInteger(zone?.id)) throw new Error('Sunucu bölge kimliği döndürmedi.')
     savedZoneId.value = zone.id
-    message.value = `Bölge kaydedildi (kimlik: ${zone.id}).`
+    message.value = 'Bölge kaydedildi. Analizi başlatabilirsiniz.'
   } catch (error) {
     message.value = `Bölge kaydedilemedi: ${error.message}`
   } finally {
@@ -182,26 +182,39 @@ onBeforeUnmount(() => {
 
 <template>
   <section aria-labelledby="zone-title">
-    <h2 id="zone-title">Video seç ve bölge çiz</h2>
-    <p>Video seçildiğinde yerel önizleme açılır. Oynatmak için çizim modunu kapatın; analiz sunucuda ayrıca çalışır.</p>
-
-    <label for="video-file">MP4 video</label>
-    <input id="video-file" type="file" accept=".mp4,video/mp4" :disabled="uploading || saving" @change="selectVideo" />
-    <button type="button" :disabled="!selectedFile || !videoReady || uploadedVideoId !== null || uploading || saving" @click="uploadSelectedVideo">
-      {{ uploading ? 'Yükleniyor…' : 'Videoyu yükle' }}
-    </button>
-    <p v-if="uploadedVideoId !== null">Sunucudaki video kimliği: {{ uploadedVideoId }}</p>
+    <div :class="{ 'upload-start': !videoUrl }">
+      <svg v-if="!videoUrl" width="72" height="62" viewBox="0 0 72 62" aria-hidden="true">
+        <rect x="10" y="5" width="52" height="42" rx="4" fill="#dcd3ff" transform="rotate(-9 36 26)" />
+        <rect x="8" y="12" width="56" height="42" rx="4" fill="white" stroke="#6439df" stroke-width="2" />
+        <path d="M30 24v18l15-9Z" fill="#6439df" />
+      </svg>
+      <h2 id="zone-title">{{ videoName || 'Kamera kaydınızı seçin' }}</h2>
+      <p v-if="!videoUrl">MP4 · En fazla 500 MiB</p>
+      <div class="tools">
+        <label class="btn file-picker" :class="{ outline: videoUrl }">
+          {{ videoUrl ? 'Videoyu değiştir' : 'Video seç' }}
+          <input id="video-file" type="file" accept=".mp4,video/mp4" :disabled="uploading || saving" @change="selectVideo" />
+        </label>
+        <button v-if="videoUrl && uploadedVideoId === null" type="button"
+          :disabled="!videoReady || uploading || saving" @click="uploadSelectedVideo">
+          {{ uploading ? 'Yükleniyor…' : 'Videoyu yükle' }}
+        </button>
+      </div>
+    </div>
 
     <div v-if="videoUrl" class="preview">
-      <p>{{ videoName }}</p>
-      <label for="shape-mode">Bölge şekli</label>
-      <select id="shape-mode" :value="shape" :disabled="saving || savedZoneId !== null" @change="changeShape">
-        <option value="rectangle">Dikdörtgen (iki köşe)</option>
-        <option value="polygon">Çokgen (köşeleri sırayla seç)</option>
-      </select>
-      <button type="button" @click="drawing = !drawing">
-        {{ drawing ? 'Oynatma kontrollerini aç' : 'Bölge çizmeye dön' }}
-      </button>
+      <div class="tools">
+        <div class="zone-field">
+          <label for="shape-mode">Bölge şekli</label>
+          <select id="shape-mode" :value="shape" :disabled="saving || savedZoneId !== null" @change="changeShape">
+            <option value="rectangle">Dikdörtgen</option>
+            <option value="polygon">Çokgen</option>
+          </select>
+        </div>
+        <button type="button" @click="drawing = !drawing">
+          {{ drawing ? 'Oynatma kontrollerini aç' : 'Bölge çizmeye dön' }}
+        </button>
+      </div>
       <p>{{ drawing ? (shape === 'rectangle' ? 'Bölgenin karşılıklı iki köşesine tıklayın.' : 'Köşeleri sırayla seçin; son köşe ilkine otomatik bağlanır.') : 'Oynatma denetimleri açık. Çizime dönmek için düğmeye basın.' }}</p>
       <p v-if="analysisFrames.length">Kırmızı kutu: çizilen bölgede. Yeşil kutu: bu bölgenin dışında; genel güvenlik değerlendirmesi değildir.</p>
       <div class="video-frame">
@@ -269,25 +282,40 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <button type="button" :disabled="points.length === 0 || saving" @click="clearPoints">
-      Bölgeyi temizle
-    </button>
-    <label for="zone-name">Bölge adı</label>
-    <input id="zone-name" v-model="zoneName" type="text" :disabled="saving" @input="markZoneChanged" />
-    <button type="button" :disabled="uploadedVideoId === null || savedZoneId !== null || points.length < 3 || saving || uploading" @click="saveZone">
-      {{ saving ? 'Kaydediliyor…' : 'Bölgeyi kaydet' }}
-    </button>
-    <p v-if="savedZoneId !== null">Sunucudaki bölge kimliği: {{ savedZoneId }}</p>
-    <p role="status">{{ message }}</p>
-    <p v-if="points.length">Köşeler: {{ JSON.stringify(points) }}</p>
+    <div v-if="videoUrl" class="tools zone-actions">
+      <div class="zone-field">
+        <label for="zone-name">Bölge adı</label>
+        <input id="zone-name" v-model="zoneName" type="text" :disabled="saving" @input="markZoneChanged" />
+      </div>
+      <button type="button" :disabled="points.length === 0 || saving" @click="clearPoints">
+        Bölgeyi temizle
+      </button>
+      <button type="button" :disabled="uploadedVideoId === null || savedZoneId !== null || points.length < 3 || saving || uploading" @click="saveZone">
+        {{ saving ? 'Kaydediliyor…' : 'Bölgeyi kaydet' }}
+      </button>
+    </div>
+    <p v-if="message" role="status">{{ message }}</p>
+
   </section>
 </template>
 
 <style scoped>
 .preview { max-width: 720px; }
-.video-frame { position: relative; }
+.video-frame { position: relative; border-radius: 6px; overflow: hidden; background: #17112e; }
+.zone-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.zone-actions { max-width: 960px; margin-inline: auto; }
+@media (max-width: 760px) {
+  .zone-field { display: grid; }
+}
 video { display: block; width: 100%; height: auto; }
 .zone-layer { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
 .zone-layer.inactive { pointer-events: none; }
-button { margin-top: 1rem; }
+h2 { overflow-wrap: anywhere; }
+.upload-start { text-align: center; padding-block: 44px; }
+.upload-start svg { margin-bottom: 16px; }
+.upload-start .tools { justify-content: center; }
+.file-picker { position: relative; overflow: hidden; padding: 14px 28px; }
+.file-picker:focus-within { outline: 2px solid #2365cb; outline-offset: 4px; }
+.file-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.file-picker:has(:disabled) { opacity: .6; }
 </style>
