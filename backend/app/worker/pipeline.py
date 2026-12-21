@@ -1,12 +1,13 @@
 """Kişi takibi, bölge hesabı ve olay kuralını tek kare akışında birleştirir."""
 
 from collections.abc import Callable, Iterable, Mapping
+from itertools import chain
 from typing import Any
 
 from app.rules.capacity_engine import CapacityEngine
 from app.rules.event_engine import EventEngine
 from app.rules.geometry import build_zone_frame_result, prepare_polygon
-from app.schemas.rule import CapacitySettings, RestrictedEntrySettings
+from app.schemas.rule import CapacitySettings, CombinedRuleSettings, RestrictedEntrySettings
 
 
 class AnalysisCancelled(Exception):
@@ -24,7 +25,7 @@ def process_video_zones(
     on_event: Callable[[dict[str, Any], Any], None],
     on_frame: Callable[[dict[str, Any]], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
-    rule_settings: RestrictedEntrySettings | CapacitySettings | None = None,
+    rule_settings: RestrictedEntrySettings | CapacitySettings | CombinedRuleSettings | None = None,
 ) -> None:
     """Her kareyi bütün bölgelerde değerlendirip değişen olayları iletir.
 
@@ -38,13 +39,19 @@ def process_video_zones(
     if not prepared_zones:
         raise ValueError("Analiz için en az bir bölge gereklidir")
 
-    engine_type = CapacityEngine if isinstance(rule_settings, CapacitySettings) else EventEngine
-    engine = engine_type(
-        analysis_id=analysis_id,
-        organization_id=organization_id,
-        video_id=video_id,
-        **(rule_settings.model_dump() if rule_settings is not None else {}),
+    settings = (
+        (rule_settings.restricted_entry, rule_settings.capacity_exceeded)
+        if isinstance(rule_settings, CombinedRuleSettings) else (rule_settings,)
     )
+    engines = []
+    for config in settings:
+        engine_type = CapacityEngine if isinstance(config, CapacitySettings) else EventEngine
+        engines.append(engine_type(
+            analysis_id=analysis_id,
+            organization_id=organization_id,
+            video_id=video_id,
+            **(config.model_dump() if config is not None else {}),
+        ))
     last_timestamp_s = None
     last_frame = None
 
@@ -66,7 +73,7 @@ def process_video_zones(
             zone_result = build_zone_frame_result(frame_data, zone_id, polygon)
             for item, state in zip(visual_detections, zone_result["track_states"], strict=True):
                 item["in_zone"] = item["in_zone"] or bool(state["in_zone"])
-            for event in engine.process_frame(zone_result):
+            for event in chain.from_iterable(engine.process_frame(zone_result) for engine in engines):
                 notification = dict(event)
                 if notification["ended_at_s"] is None:
                     # Kanıt karesindeki kutuları olayla birlikte sakla; tüm kareleri depolama.
@@ -100,7 +107,7 @@ def process_video_zones(
     )
 
     # Video bittiğinde halen açık olan olaylar artık devam etmiyor sayılır.
-    for event in engine.get_events():
+    for event in chain.from_iterable(engine.get_events() for engine in engines):
         if event["ended_at_s"] is None:
             closed_event = dict(event)
             closed_event["ended_at_s"] = last_timestamp_s

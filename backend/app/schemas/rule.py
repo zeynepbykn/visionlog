@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-RuleType = Literal["restricted_entry", "capacity_exceeded"]
+RuleType = Literal["restricted_entry", "capacity_exceeded", "combined"]
 
 
 class RuleSettings(BaseModel):
@@ -30,3 +30,8 @@ class RestrictedEntrySettings(RuleSettings):
 class CapacitySettings(RuleSettings):
     max_people: int = Field(ge=0)
     min_consecutive_frames: int = Field(ge=1)
+
+
+class CombinedRuleSettings(RuleSettings):
+    restricted_entry: RestrictedEntrySettings
+    capacity_exceeded: CapacitySettings

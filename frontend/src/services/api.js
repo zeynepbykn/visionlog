@@ -15,34 +15,17 @@ export function getVideoContentUrl(videoId) {
   return `/api/videos/${encodeURIComponent(videoId)}/content`
 }
 
-export function createZone(videoId, name, points) {
+export function createZone(videoId, zone) {
   return apiRequest(`/api/videos/${encodeURIComponent(videoId)}/zones`, {
     method: 'POST',
-    json: { name, points },
+    json: zone,
   })
 }
 
-function zoneRuleUrl(videoId, zoneId, ruleType) {
-  const rulePath = ruleType === 'capacity_exceeded' ? 'capacity' : 'restricted-entry'
-  return `/api/videos/${encodeURIComponent(videoId)}/zones/${encodeURIComponent(zoneId)}/${rulePath}`
-}
-
-export function getZoneRuleSettings(videoId, zoneId, ruleType) {
-  return apiRequest(zoneRuleUrl(videoId, zoneId, ruleType), { signal: AbortSignal.timeout(10000) })
-}
-
-export function updateZoneRuleSettings(videoId, zoneId, ruleType, settings) {
-  return apiRequest(zoneRuleUrl(videoId, zoneId, ruleType), {
-    method: 'PUT',
-    json: settings,
-    signal: AbortSignal.timeout(10000),
-  })
-}
-
-export function startAnalysis(videoId, zoneId, ruleType = 'restricted_entry') {
+export function startAnalysis(videoId, zoneId) {
   return apiRequest('/api/analyses', {
     method: 'POST',
-    json: { video_id: videoId, zone_id: zoneId, rule_type: ruleType },
+    json: { video_id: videoId, zone_id: zoneId },
     messages: { 409: 'Önceki analiz sürüyor veya sırada bekliyor. Tamamlandığında tekrar deneyin.' },
   })
 }

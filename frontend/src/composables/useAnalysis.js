@@ -80,14 +80,14 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
     }
   }
 
-  async function startSelectedAnalysis(ruleType) {
+  async function startSelectedAnalysis() {
     if (!canStart.value) return
     const currentVideoId = uploadedVideoId.value
     starting.value = true
     analysisError.value = ''
     clearSelection()
     try {
-      const analysis = await startAnalysis(currentVideoId, savedZoneId.value, ruleType)
+      const analysis = await startAnalysis(currentVideoId, savedZoneId.value)
       if (uploadedVideoId.value !== currentVideoId) return
       analysisId.value = analysis.id
       analysisStatus.value = analysis.status

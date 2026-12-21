@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS zones (
     video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
     name TEXT NOT NULL,                     -- Bölge adı (örn. "Giriş Kapısı")
     capacity_settings JSONB,
+    restricted_entry_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     points JSONB NOT NULL,                  -- Poligon koordinatları (JSON formatında: [[x1,y1], ...])
     rule_settings JSONB NOT NULL DEFAULT '{"min_consecutive_frames": 3, "missing_timeout_s": 2.0, "min_outside_s": 0.5}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -49,7 +50,7 @@ CREATE TABLE IF NOT EXISTS analyses (
         CHECK (status IN ('queued', 'running', 'completed', 'failed', 'cancelled')),
     rule_settings JSONB NOT NULL DEFAULT '{"min_consecutive_frames": 3, "missing_timeout_s": 2.0, "min_outside_s": 0.5}'::jsonb,
     rule_type TEXT NOT NULL DEFAULT 'restricted_entry'
-        CHECK (rule_type IN ('restricted_entry', 'capacity_exceeded')),
+        CHECK (rule_type IN ('restricted_entry', 'capacity_exceeded', 'combined')),
     cancel_requested_at TIMESTAMPTZ,
     error_message TEXT,                     -- Analiz hata verirse sebebi buraya yazılır
     started_at TIMESTAMPTZ,

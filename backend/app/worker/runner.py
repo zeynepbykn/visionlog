@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 from app.config import get_storage_dir
 from app.db.analysis_lock import LOCK_NAMESPACE, recover_interrupted
 from app.db.database import get_connection
-from app.schemas.rule import CapacitySettings, RestrictedEntrySettings
+from app.schemas.rule import CapacitySettings, CombinedRuleSettings, RestrictedEntrySettings
 from app.worker.pipeline import AnalysisCancelled, process_video_zones
 
 logger = logging.getLogger(__name__)
@@ -131,10 +131,10 @@ class EventSink:
     """Bir olayın açılış ve kapanış bildirimlerini aynı DB satırına yazar."""
 
     def __init__(self) -> None:
-        self._event_ids: dict[tuple[int, int, int | None, float], int] = {}
+        self._event_ids: dict[tuple[int, int, str, int | None, float], int] = {}
 
     def __call__(self, event: dict[str, Any], frame: Any) -> None:
-        key = (event["analysis_id"], event["zone_id"], event["track_id"], event["started_at_s"])
+        key = (event["analysis_id"], event["zone_id"], event["event_type"], event["track_id"], event["started_at_s"])
         if event["ended_at_s"] is None:
             evidence_path = _write_evidence(frame, event["analysis_id"])
             try:
@@ -185,7 +185,11 @@ def run_analysis(
 ) -> None:
     if should_cancel is not None and should_cancel():
         raise AnalysisCancelled
-    settings_model = CapacitySettings if analysis["rule_type"] == "capacity_exceeded" else RestrictedEntrySettings
+    settings_model = {
+        "restricted_entry": RestrictedEntrySettings,
+        "capacity_exceeded": CapacitySettings,
+        "combined": CombinedRuleSettings,
+    }[analysis["rule_type"]]
     rule_settings = settings_model.model_validate(analysis["rule_settings"])
     video_path, organization_id, zones = load_video_and_zones(analysis["video_id"], analysis["zone_id"])
     if tracker_factory is None:

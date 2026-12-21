@@ -14,7 +14,7 @@ class AnalysisCreate(BaseModel):
 
     video_id: int
     zone_id: int
-    rule_type: RuleType = "restricted_entry"
+    rule_type: RuleType | None = None
 
 
 class AnalysisResponse(BaseModel):

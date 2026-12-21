@@ -8,7 +8,6 @@ import OrganizationOverview from './components/OrganizationOverview.vue'
 import AnalysisHistory from './components/AnalysisHistory.vue'
 import TeamAccess from './components/TeamAccess.vue'
 import LoginScreen from './components/LoginScreen.vue'
-import ZoneRuleSettings from './components/ZoneRuleSettings.vue'
 import { ruleLabels } from './utils/ruleLabels.js'
 import { getEvidenceTime } from './utils/eventTime.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
@@ -63,20 +62,6 @@ const {
   starting, isActive, canStart, eventsRefreshToken, videoZoneSetup, playbackTimeS,
   resetForNewVideo, resetAnalysisView, startSelectedAnalysis,
 } = useAnalysis(canEdit, () => { selectedEvent.value = null }, activeAnalysis, refreshActive)
-
-const rulesPanel = ref(null)
-const ruleType = ref('restricted_entry')
-const canStartWithRule = computed(() => canStart.value && !!rulesPanel.value?.ready)
-
-function startWithSavedRule() {
-  if (canStartWithRule.value) return startSelectedAnalysis(ruleType.value)
-}
-
-const stage = computed(() => {
-  if (analysisId.value && analysisStatus.value === 'completed') return 3
-  if (savedZoneId.value) return 2
-  return uploadedVideoId.value ? 1 : 0
-})
 
 const archiveStatus = computed(() => ['completed', 'failed', 'cancelled'].includes(analysisStatus.value)
   ? analysisStatus.value : null)
@@ -188,10 +173,6 @@ async function signOut() {
         <p v-if="stopNotice" role="status">{{ stopNotice }}</p>
         <a v-if="stopNotice && !activeAnalysis" href="#gecmis">Analiz geçmişini aç →</a>
       </div>
-      <ol v-if="canEdit" class="progress">
-        <li v-for="(label, index) in ['Video yükle', 'Bölge çiz', 'Analiz et', 'Olayları incele']"
-          :key="label" :aria-current="index === stage ? 'step' : undefined">{{ label }}</li>
-      </ol>
       <VideoZoneSetup
         v-if="canEdit"
         ref="videoZoneSetup"
@@ -201,39 +182,17 @@ async function signOut() {
         v-model:video-id="uploadedVideoId"
         v-model:zone-id="savedZoneId"
         @playback-time="playbackTimeS = $event"
-      />
-
-      <section v-if="canEdit" v-show="savedZoneId || analysisId" aria-labelledby="analysis-title">
-        <h2 id="analysis-title">Analiz</h2>
-        <div v-if="uploadedVideoId !== null && savedZoneId !== null" class="rule-selector">
-          <label for="analysis-rule-type">Analiz kuralı</label>
-          <select id="analysis-rule-type" v-model="ruleType" :disabled="starting">
-            <option v-for="(label, type) in ruleLabels" :key="type" :value="type">{{ label }}</option>
-          </select>
-        </div>
-        <ZoneRuleSettings
-          v-if="uploadedVideoId !== null && savedZoneId !== null"
-          :key="uploadedVideoId + ':' + savedZoneId + ':' + ruleType"
-          ref="rulesPanel"
-          :rule-type="ruleType"
-          :video-id="uploadedVideoId"
-          :zone-id="savedZoneId"
-          :disabled="starting"
-        />
-        <div class="analysis-status">
-          <button type="button" :disabled="!canStartWithRule" @click="startWithSavedRule">
+      >
+        <template #analysis>
+          <button class="btn" type="button" :disabled="!canStart" @click="startSelectedAnalysis()">
             {{ starting ? 'Başlatılıyor…' : 'Analizi başlat' }}
           </button>
           <p v-if="analysisId !== null" role="status">
             Analiz #{{ analysisId }} · {{ statusLabels[analysisStatus] || analysisStatus }}
           </p>
-        </div>
-        <p v-if="isActive">
-          Video, işlenen karelere göre ilerler; analiz geride kalırsa yeni kareler gelene kadar bekler.
-          Olaylar ilgili video anına gelindiğinde listelenir.
-        </p>
-        <p v-if="analysisError" role="alert">{{ analysisError }}</p>
-      </section>
+          <p v-if="analysisError" role="alert">{{ analysisError }}</p>
+        </template>
+      </VideoZoneSetup>
 
       <p v-else-if="currentUser.role === 'platform_admin'">
         Video ve olay işlemleri için bir işletme hesabıyla giriş yapın.

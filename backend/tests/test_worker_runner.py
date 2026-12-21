@@ -62,7 +62,8 @@ def test_worker_marks_success_and_failure(monkeypatch):
     assert statuses[-1][:2] == (12, "failed")
 
 
-def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
+@pytest.mark.parametrize("combined", [False, True])
+def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch, combined):
     events = []
     saved_frames = []
     frames = []
@@ -98,16 +99,24 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
 
     monkeypatch.setattr(runner, "FrameSink", FakeFrameSink)
 
+    restricted = {"min_consecutive_frames": 2, "missing_timeout_s": 1.5, "min_outside_s": 0.5}
+    settings = (
+        {"restricted_entry": restricted, "capacity_exceeded": {"max_people": 0, "min_consecutive_frames": 2}}
+        if combined else restricted
+    )
     runner.run_analysis(
-        {"id": 12, "video_id": 5, "zone_id": 7, "rule_type": "restricted_entry",
-         "rule_settings": {"min_consecutive_frames": 2, "missing_timeout_s": 1.5, "min_outside_s": 0.5}},
+        {"id": 12, "video_id": 5, "zone_id": 7, "rule_type": "combined" if combined else "restricted_entry",
+         "rule_settings": settings},
         tracker_factory=FakeTracker,
         on_event=lambda event, frame: events.append(event),
     )
 
-    assert len(events) == 2
+    kinds = ["restricted_entry", "capacity_exceeded"] if combined else ["restricted_entry"]
+    assert len(events) == 2 * len(kinds)
     assert all(event["organization_id"] == 42 for event in events)
-    assert events[0]["ended_at_s"] is None
-    assert events[0]["evidence_timestamp_s"] == 1.0
-    assert events[1]["ended_at_s"] == 3.0
+    for kind in kinds:
+        opened, closed = [event for event in events if event["event_type"] == kind]
+        assert opened["ended_at_s"] is None
+        assert opened["evidence_timestamp_s"] == 1.0
+        assert closed["ended_at_s"] == 3.0
     assert len(saved_frames) == 4

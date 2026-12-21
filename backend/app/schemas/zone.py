@@ -1,7 +1,7 @@
 """Bölge (Zone) API'si için Pydantic giriş/çıkış şemaları."""
 
 from datetime import datetime
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.rules.geometry import prepare_polygon
 
@@ -13,6 +13,15 @@ class ZoneCreate(BaseModel):
     name: str = Field(..., min_length=1)
     # Poligon çizmek için en az 3 köşe noktası ([x, y]) gerekir
     points: list[list[float]] = Field(..., min_length=3)
+
+    restricted_entry_enabled: bool = True
+    max_people: int | None = Field(default=None, ge=0, strict=True)
+
+    @model_validator(mode="after")
+    def validate_rules(self):
+        if not self.restricted_entry_enabled and self.max_people is None:
+            raise ValueError("Bölge için en az bir kural seçin.")
+        return self
 
     @field_validator("points")
     @classmethod
@@ -44,4 +53,6 @@ class ZoneResponse(BaseModel):
     video_id: int
     name: str
     points: list[list[float]]
+    restricted_entry_enabled: bool
+    max_people: int | None
     created_at: datetime

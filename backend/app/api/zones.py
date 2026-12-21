@@ -26,14 +26,19 @@ def create_zone(video_id: int, payload: ZoneCreate, user: dict = Depends(require
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Video bulunamadı.")
 
+            capacity = (
+                Jsonb(CapacitySettings(max_people=payload.max_people, min_consecutive_frames=3).model_dump())
+                if payload.max_people is not None else None
+            )
             # Jsonb(...): Python listesini PostgreSQL'in JSONB sütununa uygun formata çevirir
             cur.execute(
                 """
-                INSERT INTO zones (video_id, name, points)
-                VALUES (%s, %s, %s)
-                RETURNING id, video_id, name, points, created_at
+                INSERT INTO zones (video_id, name, points, restricted_entry_enabled, capacity_settings)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id, video_id, name, points, restricted_entry_enabled, created_at,
+                          capacity_settings->'max_people' AS max_people
                 """,
-                (video_id, payload.name, Jsonb(payload.points)),
+                (video_id, payload.name, Jsonb(payload.points), payload.restricted_entry_enabled, capacity),
             )
             zone = cur.fetchone()
         conn.commit()
@@ -55,7 +60,8 @@ def list_zones(video_id: int, user: dict = Depends(require_organization)):
 
             cur.execute(
                 """
-                SELECT id, video_id, name, points, created_at
+                SELECT id, video_id, name, points, restricted_entry_enabled, created_at,
+                       (capacity_settings->>'max_people')::integer AS max_people
                 FROM zones
                 WHERE video_id = %s
                 ORDER BY id ASC

@@ -62,16 +62,26 @@ def create_analysis(payload: AnalysisCreate, user: dict = Depends(require_editor
                 raise HTTPException(status_code=404, detail="Video bulunamadı.")
 
             cur.execute(
-                "SELECT rule_settings, capacity_settings FROM zones WHERE id = %s AND video_id = %s",
+                """SELECT rule_settings, restricted_entry_enabled, capacity_settings
+                   FROM zones WHERE id = %s AND video_id = %s""",
                 (payload.zone_id, payload.video_id),
             )
             zone = cur.fetchone()
             if zone is None:
                 raise HTTPException(status_code=422, detail="Seçilen bölge bu videoya ait değil.")
 
-            settings = zone["rule_settings"] if payload.rule_type == "restricted_entry" else zone["capacity_settings"]
+            enabled_rules = {}
+            if zone["restricted_entry_enabled"]:
+                enabled_rules["restricted_entry"] = zone["rule_settings"]
+            if zone["capacity_settings"] is not None:
+                enabled_rules["capacity_exceeded"] = zone["capacity_settings"]
+
+            rule_type = payload.rule_type
+            if rule_type is None:
+                rule_type = "combined" if len(enabled_rules) == 2 else next(iter(enabled_rules), None)
+            settings = enabled_rules if rule_type == "combined" and len(enabled_rules) == 2 else enabled_rules.get(rule_type)
             if settings is None:
-                raise HTTPException(status_code=422, detail="Önce bu bölgenin kapasite eşiklerini kaydedin.")
+                raise HTTPException(status_code=422, detail="Seçilen kural bu bölgede etkin değil.")
 
             recover_interrupted(conn)
             # 2. Tek aktif analiz kuralı: Sırada veya çalışan başka analiz varsa 409 dön
@@ -95,7 +105,7 @@ def create_analysis(payload: AnalysisCreate, user: dict = Depends(require_editor
                 VALUES (%s, %s, %s, %s, 'queued')
                 RETURNING id, video_id, zone_id, rule_type, status, error_message, started_at, finished_at, created_at
                 """,
-                (payload.video_id, payload.zone_id, payload.rule_type, Jsonb(settings)),
+                (payload.video_id, payload.zone_id, rule_type, Jsonb(settings)),
             )
             analysis = cur.fetchone()
         conn.commit()
