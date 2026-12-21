@@ -164,6 +164,7 @@ onBeforeUnmount(stopPolling)
       ref="videoZoneSetup"
       @video-selected="resetForNewVideo"
       @video-uploaded="videoUploaded"
+      @zone-updated="savedZoneId = null"
       @zone-saved="zoneSaved"
       @playback-time="playbackTimeS = $event"
     />

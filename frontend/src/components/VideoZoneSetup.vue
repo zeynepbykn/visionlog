@@ -30,8 +30,13 @@ const message = ref('Önizleme için bir MP4 dosyası seçin.')
 
 function updatePoints(nextPoints) {
   points.value = nextPoints
+  markZoneChanged()
+}
+
+function markZoneChanged() {
+  if (savedZoneId.value !== null) message.value = 'Analiz için bölgeyi yeniden kaydedin.'
   savedZoneId.value = null
-  emit('zone-updated', nextPoints)
+  emit('zone-updated', points.value)
 }
 
 function selectVideo(event) {
@@ -387,7 +392,7 @@ onBeforeUnmount(() => {
       Bölgeyi temizle
     </button>
     <label for="zone-name">Bölge adı</label>
-    <input id="zone-name" v-model="zoneName" type="text" :disabled="saving" @input="savedZoneId = null" />
+    <input id="zone-name" v-model="zoneName" type="text" :disabled="saving" @input="markZoneChanged" />
     <button type="button" :disabled="uploadedVideoId === null || savedZoneId !== null || points.length < 3 || saving || uploading" @click="saveZone">
       {{ saving ? 'Kaydediliyor…' : 'Bölgeyi kaydet' }}
     </button>
