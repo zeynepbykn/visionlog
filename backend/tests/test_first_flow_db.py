@@ -82,10 +82,10 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
         created = client.post("/api/analyses", json=payload)
         assert created.status_code == 201
         analysis_id = created.json()["id"]
-        claimed = runner.claim_queued_analysis(analysis_id)
-        assert claimed == {"id": analysis_id, **payload}
-        runner.run_analysis(claimed, tracker_factory=FakeTracker)
-        runner.update_analysis_status(analysis_id, "completed")
+        with runner.claim_queued_analysis(analysis_id) as claimed:
+            assert claimed == {"id": analysis_id, **payload}
+            runner.run_analysis(claimed, tracker_factory=FakeTracker)
+            runner.update_analysis_status(analysis_id, "completed")
 
         status = client.get(f"/api/analyses/{analysis_id}")
         assert status.status_code == 200
@@ -132,3 +132,43 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
             conn.commit()
         if saved_video_path is not None:
             saved_video_path.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("trigger", ["status", "new_job", "worker"])
+def test_interrupted_worker_releases_analysis(trigger):
+    with get_connection() as conn:
+        video_id = conn.execute(
+            "INSERT INTO videos (filename, file_path) VALUES ('test.mp4', 'test.mp4') RETURNING id"
+        ).fetchone()[0]
+        zone_id = conn.execute(
+            """INSERT INTO zones (video_id, name, points)
+               VALUES (%s, 'Test', '[[0,0],[1,0],[1,1]]') RETURNING id""", (video_id,)
+        ).fetchone()[0]
+    payload = {"video_id": video_id, "zone_id": zone_id}
+    try:
+        created = client.post("/api/analyses", json=payload)
+        assert created.status_code == 201
+        job_id = created.json()["id"]
+        url = f"/api/analyses/{job_id}"
+        with runner.claim_queued_analysis(job_id) as job:
+            assert job["id"] == job_id
+            with runner.claim_queued_analysis(job_id) as second:
+                assert second is None
+            assert client.get(url).json()["status"] == "running"
+            assert client.post("/api/analyses", json=payload).status_code == 409
+            # İş bitmeden oturumu kapatarak worker kesintisini canlandır.
+        if trigger == "new_job":
+            assert client.post("/api/analyses", json=payload).status_code == 201
+        elif trigger == "worker":
+            with runner.claim_queued_analysis(job_id) as retry:
+                assert retry is None
+            with get_connection() as conn:
+                assert conn.execute("SELECT status FROM analyses WHERE id = %s", (job_id,)).fetchone()[0] == "failed"
+        result = client.get(url).json()
+        assert result["status"] == "failed"
+        assert result["finished_at"] and result["error_message"]
+        if trigger != "new_job":
+            assert client.post("/api/analyses", json=payload).status_code == 201
+    finally:
+        with get_connection() as conn:
+            conn.execute("DELETE FROM videos WHERE id = %s", (video_id,))

@@ -1,6 +1,8 @@
 """Kuyruktaki analizleri API isteğinden ayrı bir süreçte işler."""
 
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
 import logging
 import os
 import time
@@ -12,15 +14,18 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.config import get_storage_dir
+from app.db.analysis_lock import LOCK_NAMESPACE, recover_interrupted
 from app.db.database import get_connection
 from app.worker.pipeline import process_video_zones
 
 logger = logging.getLogger(__name__)
 
 
-def claim_queued_analysis(analysis_id: int | None = None) -> dict[str, int] | None:
+@contextmanager
+def claim_queued_analysis(analysis_id: int | None = None) -> Iterator[dict[str, int] | None]:
     """Bir işi kilitleyip running yapar; ikinci worker aynı işi alamaz."""
     with get_connection() as conn:
+        recover_interrupted(conn)
         with conn.cursor(row_factory=dict_row) as cur:
             query = "SELECT id, video_id, zone_id FROM analyses WHERE status = 'queued'"
             params = ()
@@ -31,13 +36,15 @@ def claim_queued_analysis(analysis_id: int | None = None) -> dict[str, int] | No
             cur.execute(query, params)
             analysis = cur.fetchone()
             if analysis is not None:
+                # Oturum kilidi commit sonrasında da bağlantı kapanana kadar kalır.
+                cur.execute("SELECT pg_advisory_lock(%s, %s)", (LOCK_NAMESPACE, analysis["id"]))
                 cur.execute(
                     """UPDATE analyses SET status = 'running', started_at = NOW(),
                        error_message = NULL WHERE id = %s""",
                     (analysis["id"],),
                 )
         conn.commit()
-    return analysis
+        yield analysis
 
 
 def load_video_and_zones(video_id: int, zone_id: int | None) -> tuple[str, list[dict[str, Any]]]:
@@ -194,17 +201,20 @@ def run_analysis(analysis: dict[str, int], tracker_factory: Any = None, on_event
 
 
 def run_once() -> bool:
-    analysis = claim_queued_analysis()
-    if analysis is None:
-        return False
-    try:
-        run_analysis(analysis)
-    except Exception:
-        logger.exception("Analiz %s başarısız oldu", analysis["id"])
-        update_analysis_status(analysis["id"], "failed", "Analiz işlenemedi; worker günlüğünü inceleyin.")
-    else:
-        update_analysis_status(analysis["id"], "completed")
-    return True
+    with claim_queued_analysis() as analysis:
+        if analysis is None:
+            return False
+        try:
+            run_analysis(analysis)
+        except KeyboardInterrupt:
+            update_analysis_status(analysis["id"], "failed", "Analiz kesintiye uğradı. Lütfen yeniden başlatın.")
+            raise
+        except Exception:
+            logger.exception("Analiz %s başarısız oldu", analysis["id"])
+            update_analysis_status(analysis["id"], "failed", "Analiz işlenemedi; worker günlüğünü inceleyin.")
+        else:
+            update_analysis_status(analysis["id"], "completed")
+        return True
 
 
 def main() -> None:

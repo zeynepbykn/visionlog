@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 
+from app.db.analysis_lock import recover_interrupted
 from app.db.database import get_connection
 from app.auth import require_editor, require_reviewer, require_user
 from app.schemas.analysis import AnalysisCreate, AnalysisResponse, EventResponse, EventReview
@@ -30,6 +31,7 @@ def create_analysis(payload: AnalysisCreate):
             if cur.fetchone() is None:
                 raise HTTPException(status_code=422, detail="Seçilen bölge bu videoya ait değil.")
 
+            recover_interrupted(conn)
             # 2. Tek aktif analiz kuralı: Sırada veya çalışan başka analiz varsa 409 dön
             cur.execute(
                 """
@@ -63,6 +65,7 @@ def create_analysis(payload: AnalysisCreate):
 def get_analysis(analysis_id: int):
     """Tek bir analiz işinin güncel durumunu döndürür."""
     with get_connection() as conn:
+        recover_interrupted(conn, analysis_id)
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """

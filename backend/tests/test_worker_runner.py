@@ -1,5 +1,9 @@
 """Worker'ın olay kaydı ve analiz durumu davranışı."""
 
+from contextlib import nullcontext
+
+import pytest
+
 from app.worker import runner
 
 
@@ -35,7 +39,7 @@ def test_event_sink_closes_the_row_created_for_the_same_event(monkeypatch, tmp_p
 
 def test_worker_marks_success_and_failure(monkeypatch):
     statuses = []
-    monkeypatch.setattr(runner, "claim_queued_analysis", lambda: {"id": 12, "video_id": 5, "zone_id": 7})
+    monkeypatch.setattr(runner, "claim_queued_analysis", lambda: nullcontext({"id": 12, "video_id": 5, "zone_id": 7}))
     monkeypatch.setattr(runner, "update_analysis_status", lambda *args: statuses.append(args))
     monkeypatch.setattr(runner, "run_analysis", lambda analysis: None)
     assert runner.run_once() is True
@@ -48,6 +52,14 @@ def test_worker_marks_success_and_failure(monkeypatch):
     assert runner.run_once() is True
     assert statuses[-1][0:2] == (12, "failed")
     assert "örnek hata" not in statuses[-1][2]
+
+    def interrupt(analysis):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runner, "run_analysis", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        runner.run_once()
+    assert statuses[-1][:2] == (12, "failed")
 
 
 def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
