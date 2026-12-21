@@ -5,6 +5,7 @@ from typing import Any
 
 from app.rules.event_engine import EventEngine
 from app.rules.geometry import build_zone_frame_result, prepare_polygon
+from app.schemas.rule import RestrictedEntrySettings
 
 
 class AnalysisCancelled(Exception):
@@ -22,6 +23,7 @@ def process_video_zones(
     on_event: Callable[[dict[str, Any], Any], None],
     on_frame: Callable[[dict[str, Any]], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
+    rule_settings: RestrictedEntrySettings | None = None,
 ) -> None:
     """Her kareyi bütün bölgelerde değerlendirip değişen olayları iletir.
 
@@ -39,6 +41,7 @@ def process_video_zones(
         analysis_id=analysis_id,
         organization_id=organization_id,
         video_id=video_id,
+        **(rule_settings.model_dump() if rule_settings is not None else {}),
     )
     last_timestamp_s = None
     last_frame = None

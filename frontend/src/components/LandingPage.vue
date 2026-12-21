@@ -14,7 +14,7 @@ const steps = [
 const workflow = [
   { title: 'Kişileri takip edin', text: 'YOLOv8 kişileri bulur. ByteTrack aynı kişiyi kareler boyunca bir takip numarasıyla izler.', scene: 2 },
   { title: 'Bölge sınırını kontrol edin', text: 'Kişi kutusunun alt kenarının orta noktası, zemindeki yaklaşık konumu gösterir.', scene: 1 },
-  { title: 'Giriş anını kaydedin', text: 'Kişi art arda üç karede içerideyse VisionLog bir olay açar. İnceleyici kanıt karesini ve video zamanını kontrol eder.', scene: 3 },
+  { title: 'Giriş anını kaydedin', text: 'Kişi bölgeye kaydedilen ardışık kare eşiğine ulaştığında VisionLog bir olay açar. İnceleyici kanıt karesini ve video zamanını kontrol eder.', scene: 3 },
 ]
 const workflowIndex = ref(0)
 let observer
@@ -29,7 +29,7 @@ function showExample(index) {
 
 const questions = [
   ['Canlı kamera bağlayabilir miyim?', 'Bu sürüm kayıtlı MP4 videolarıyla çalışır. Her kayıt en fazla 500 MiB olabilir.'],
-  ['Sistem bölgeye girişi nasıl belirliyor?', 'Kişiyi çevreleyen kutunun alt kenarının orta noktası izlenir. Bu nokta art arda üç kare boyunca içeride kaldığında olay oluşturulur.'],
+  ['Sistem bölgeye girişi nasıl belirliyor?', 'Kişiyi çevreleyen kutunun alt kenarının orta noktası izlenir. Bu nokta bölgeye kaydedilen kare eşiği kadar art arda içeride kaldığında olay oluşturulur.'],
   ['Bir olayı kim doğrulayabilir?', 'Yönetici analizi başlatır. İzleyici kayıtları görebilir. Olay inceleyicisi görüntüyü kontrol edip “Doğrulandı” veya “Yanlış Alarm” kararını kaydeder.'],
   ['Videolar nerede tutuluyor?', 'Yüklenen videolar ve kanıt kareleri yerel sunucuda tutulur. Kayıtlara yalnızca ilgili işletmenin yetkili kullanıcıları erişebilir. Yalnızca kullanım izniniz olan kayıtları yükleyin.'],
 ]

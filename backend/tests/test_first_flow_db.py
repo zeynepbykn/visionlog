@@ -81,8 +81,30 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
         created = client.post("/api/analyses", json=payload)
         assert created.status_code == 201
         analysis_id = created.json()["id"]
+        settings_url = f"/api/videos/{video_id}/zones/{zone.json()['id']}/restricted-entry"
+        defaults = {"min_consecutive_frames": 3, "missing_timeout_s": 2.0, "min_outside_s": 0.5}
+        assert client.get(settings_url).json() == defaults
+        for invalid in [
+            {"min_consecutive_frames": 0}, {"min_consecutive_frames": 1.5},
+            {"missing_timeout_s": -1}, {"min_outside_s": -1},
+        ]:
+            assert client.put(settings_url, json={**defaults, **invalid}).status_code == 422
+        assert client.put(
+            settings_url,
+            content='{"min_consecutive_frames":3,"missing_timeout_s":1e309,"min_outside_s":0.5}',
+            headers={"Content-Type": "application/json"},
+        ).status_code == 422
+        # Kuyruktaki analiz, bölge ayarları değişse bile ilk eşikleri kullanmalıdır.
+        stricter = {"min_consecutive_frames": 20, "missing_timeout_s": 1.25, "min_outside_s": 0}
+        saved = client.put(settings_url, json=stricter)
+        assert saved.status_code == 200
+        assert client.get(settings_url).json() == stricter
+
         with runner.claim_queued_analysis(analysis_id) as claimed:
-            assert claimed == {"id": analysis_id, **payload}
+            assert claimed == {
+                "id": analysis_id, **payload,
+                "rule_settings": {"min_consecutive_frames": 3, "missing_timeout_s": 2.0, "min_outside_s": 0.5},
+            }
             runner.run_analysis(claimed, tracker_factory=FakeTracker)
             runner.update_analysis_status(analysis_id, "completed")
 

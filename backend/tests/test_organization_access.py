@@ -61,6 +61,8 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path, monkeypatc
         f"/api/analyses/{analysis_id}/frames",
         f"/api/events/{event_id}/evidence",
     ]
+    rule_path = f"/api/videos/{video_id}/zones/{zone_id}/restricted-entry"
+    settings = {"min_consecutive_frames": 5, "missing_timeout_s": 0.5, "min_outside_s": 0.25}
     content_path = f"/api/videos/{video_id}/content"
     review_path = f"/api/events/{event_id}/review"
     decision = {"decision": "confirmed", "note": "checked"}
@@ -72,6 +74,8 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path, monkeypatc
             assert client.get("/api/analyses/active").json() is None
             assert client.post(f"/api/analyses/{analysis_id}/cancel").status_code == 404
             assert client.get(content_path).status_code == 404
+            assert client.get(rule_path).status_code == 404
+            assert client.put(rule_path, json=settings).status_code == 404
             history = client.get("/api/analyses")
             assert history.status_code == 200
             assert not {analysis_id, second_analysis_id}.intersection(
@@ -87,7 +91,9 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path, monkeypatc
 
             user["organization_id"] = org_id
             assert client.get(content_path).status_code == 403
+            assert client.put(rule_path, json=settings).status_code == 403
             user["role"] = "business_admin"
+            assert client.put(rule_path, json=settings).json() == settings
             video = client.get(content_path, headers={"Range": "bytes=0-31"})
             assert video.status_code == 206
             assert video.headers["content-type"] == "video/mp4"

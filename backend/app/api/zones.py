@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 
 from app.db.database import get_connection
 from app.auth import require_editor, require_organization
+from app.schemas.rule import RestrictedEntrySettings
 from app.schemas.zone import ZoneCreate, ZoneResponse
 
 # Bölgeler her zaman belirli bir videoya bağlı olduğu için prefix bu şekilde tanımlanır
@@ -62,3 +63,35 @@ def list_zones(video_id: int, user: dict = Depends(require_organization)):
                 (video_id,),
             )
             return cur.fetchall()
+
+
+@router.get("/{zone_id}/restricted-entry", response_model=RestrictedEntrySettings)
+def get_restricted_entry_settings(
+    video_id: int, zone_id: int, user: dict = Depends(require_editor),
+):
+    with get_connection() as conn:
+        row = conn.execute(
+            """SELECT z.rule_settings FROM zones z JOIN videos v ON v.id = z.video_id
+               WHERE z.id = %s AND v.id = %s AND v.organization_id = %s""",
+            (zone_id, video_id, user["organization_id"]),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Bölge bulunamadı.")
+        return row[0]
+
+
+@router.put("/{zone_id}/restricted-entry", response_model=RestrictedEntrySettings)
+def update_restricted_entry_settings(
+    video_id: int, zone_id: int, payload: RestrictedEntrySettings, user: dict = Depends(require_editor),
+):
+    with get_connection() as conn:
+        row = conn.execute(
+            """UPDATE zones z SET rule_settings = %s
+               FROM videos v
+               WHERE z.video_id = v.id AND z.id = %s AND v.id = %s AND v.organization_id = %s
+               RETURNING z.rule_settings""",
+            (Jsonb(payload.model_dump()), zone_id, video_id, user["organization_id"]),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Bölge bulunamadı.")
+        return row[0]

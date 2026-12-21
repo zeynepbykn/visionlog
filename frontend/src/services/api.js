@@ -22,6 +22,22 @@ export function createZone(videoId, name, points) {
   })
 }
 
+function restrictedEntryUrl(videoId, zoneId) {
+  return `/api/videos/${encodeURIComponent(videoId)}/zones/${encodeURIComponent(zoneId)}/restricted-entry`
+}
+
+export function getRestrictedEntrySettings(videoId, zoneId) {
+  return apiRequest(restrictedEntryUrl(videoId, zoneId), { signal: AbortSignal.timeout(10000) })
+}
+
+export function updateRestrictedEntrySettings(videoId, zoneId, settings) {
+  return apiRequest(restrictedEntryUrl(videoId, zoneId), {
+    method: 'PUT',
+    json: settings,
+    signal: AbortSignal.timeout(10000),
+  })
+}
+
 export function startAnalysis(videoId, zoneId) {
   return apiRequest('/api/analyses', {
     method: 'POST',

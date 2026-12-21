@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS zones (
     video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
     name TEXT NOT NULL,                     -- Bölge adı (örn. "Giriş Kapısı")
     points JSONB NOT NULL,                  -- Poligon koordinatları (JSON formatında: [[x1,y1], ...])
+    rule_settings JSONB NOT NULL DEFAULT '{"min_consecutive_frames": 3, "missing_timeout_s": 2.0, "min_outside_s": 0.5}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -45,6 +46,7 @@ CREATE TABLE IF NOT EXISTS analyses (
     zone_id INTEGER REFERENCES zones(id) ON DELETE SET NULL,
     status TEXT NOT NULL DEFAULT 'queued'   -- queued, running, completed, failed, cancelled
         CHECK (status IN ('queued', 'running', 'completed', 'failed', 'cancelled')),
+    rule_settings JSONB NOT NULL DEFAULT '{"min_consecutive_frames": 3, "missing_timeout_s": 2.0, "min_outside_s": 0.5}'::jsonb,
     cancel_requested_at TIMESTAMPTZ,
     error_message TEXT,                     -- Analiz hata verirse sebebi buraya yazılır
     started_at TIMESTAMPTZ,

@@ -99,7 +99,8 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     monkeypatch.setattr(runner, "FrameSink", FakeFrameSink)
 
     runner.run_analysis(
-        {"id": 12, "video_id": 5, "zone_id": 7},
+        {"id": 12, "video_id": 5, "zone_id": 7,
+         "rule_settings": {"min_consecutive_frames": 2, "missing_timeout_s": 1.5, "min_outside_s": 0.5}},
         tracker_factory=FakeTracker,
         on_event=lambda event, frame: events.append(event),
     )
@@ -107,5 +108,6 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     assert len(events) == 2
     assert all(event["organization_id"] == 42 for event in events)
     assert events[0]["ended_at_s"] is None
+    assert events[0]["evidence_timestamp_s"] == 1.0
     assert events[1]["ended_at_s"] == 3.0
     assert len(saved_frames) == 4

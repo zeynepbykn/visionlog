@@ -7,6 +7,7 @@ import LandingPage from './components/LandingPage.vue'
 import AnalysisHistory from './components/AnalysisHistory.vue'
 import TeamAccess from './components/TeamAccess.vue'
 import LoginScreen from './components/LoginScreen.vue'
+import RestrictedEntrySettings from './components/RestrictedEntrySettings.vue'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
 import EventEvidencePanel from './components/EventEvidencePanel.vue'
@@ -47,6 +48,13 @@ const {
   starting, isActive, canStart, eventsRefreshToken, videoZoneSetup, playbackTimeS,
   resetForNewVideo, resetAnalysisView, startSelectedAnalysis,
 } = useAnalysis(canEdit, () => { selectedEvent.value = null }, activeAnalysis, refreshActive)
+
+const rulesPanel = ref(null)
+const canStartWithRule = computed(() => canStart.value && !!rulesPanel.value?.ready)
+
+function startWithSavedRule() {
+  if (canStartWithRule.value) return startSelectedAnalysis()
+}
 
 const stage = computed(() => {
   if (analysisId.value && analysisStatus.value === 'completed') return 3
@@ -160,8 +168,16 @@ async function signOut() {
 
       <section v-if="canEdit" v-show="savedZoneId || analysisId" aria-labelledby="analysis-title">
         <h2 id="analysis-title">Analiz</h2>
+        <RestrictedEntrySettings
+          v-if="uploadedVideoId !== null && savedZoneId !== null"
+          :key="uploadedVideoId + ':' + savedZoneId"
+          ref="rulesPanel"
+          :video-id="uploadedVideoId"
+          :zone-id="savedZoneId"
+          :disabled="starting"
+        />
         <div class="analysis-status">
-          <button type="button" :disabled="!canStart" @click="startSelectedAnalysis">
+          <button type="button" :disabled="!canStartWithRule" @click="startWithSavedRule">
             {{ starting ? 'Başlatılıyor…' : 'Analizi başlat' }}
           </button>
           <p v-if="analysisId !== null" role="status">

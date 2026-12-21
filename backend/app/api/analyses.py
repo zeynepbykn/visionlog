@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from app.db.analysis_lock import recover_interrupted
 from app.db.database import get_connection
@@ -61,10 +62,11 @@ def create_analysis(payload: AnalysisCreate, user: dict = Depends(require_editor
                 raise HTTPException(status_code=404, detail="Video bulunamadı.")
 
             cur.execute(
-                "SELECT id FROM zones WHERE id = %s AND video_id = %s",
+                "SELECT rule_settings FROM zones WHERE id = %s AND video_id = %s",
                 (payload.zone_id, payload.video_id),
             )
-            if cur.fetchone() is None:
+            zone = cur.fetchone()
+            if zone is None:
                 raise HTTPException(status_code=422, detail="Seçilen bölge bu videoya ait değil.")
 
             recover_interrupted(conn)
@@ -85,11 +87,11 @@ def create_analysis(payload: AnalysisCreate, user: dict = Depends(require_editor
             # 3. Yeni analiz kaydını 'queued' durumuyla oluştur
             cur.execute(
                 """
-                INSERT INTO analyses (video_id, zone_id, status)
-                VALUES (%s, %s, 'queued')
+                INSERT INTO analyses (video_id, zone_id, rule_settings, status)
+                VALUES (%s, %s, %s, 'queued')
                 RETURNING id, video_id, zone_id, status, error_message, started_at, finished_at, created_at
                 """,
-                (payload.video_id, payload.zone_id),
+                (payload.video_id, payload.zone_id, Jsonb(zone["rule_settings"])),
             )
             analysis = cur.fetchone()
         conn.commit()

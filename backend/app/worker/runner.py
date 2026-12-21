@@ -15,18 +15,19 @@ from psycopg.types.json import Jsonb
 from app.config import get_storage_dir
 from app.db.analysis_lock import LOCK_NAMESPACE, recover_interrupted
 from app.db.database import get_connection
+from app.schemas.rule import RestrictedEntrySettings
 from app.worker.pipeline import AnalysisCancelled, process_video_zones
 
 logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def claim_queued_analysis(analysis_id: int | None = None) -> Iterator[dict[str, int] | None]:
+def claim_queued_analysis(analysis_id: int | None = None) -> Iterator[dict[str, Any] | None]:
     """Bir işi kilitleyip running yapar; ikinci worker aynı işi alamaz."""
     with get_connection() as conn:
         recover_interrupted(conn)
         with conn.cursor(row_factory=dict_row) as cur:
-            query = "SELECT id, video_id, zone_id FROM analyses WHERE status = 'queued'"
+            query = "SELECT id, video_id, zone_id, rule_settings FROM analyses WHERE status = 'queued'"
             params = ()
             if analysis_id is not None:
                 query += " AND id = %s"
@@ -179,11 +180,12 @@ class FrameSink:
 
 
 def run_analysis(
-    analysis: dict[str, int], tracker_factory: Any = None, on_event: Any = None,
+    analysis: dict[str, Any], tracker_factory: Any = None, on_event: Any = None,
     should_cancel: Callable[[], bool] | None = None,
 ) -> None:
     if should_cancel is not None and should_cancel():
         raise AnalysisCancelled
+    rule_settings = RestrictedEntrySettings.model_validate(analysis["rule_settings"])
     video_path, organization_id, zones = load_video_and_zones(analysis["video_id"], analysis["zone_id"])
     if tracker_factory is None:
         from app.vision.person_tracker import PersonTracker
@@ -202,6 +204,7 @@ def run_analysis(
             on_event=on_event if on_event is not None else EventSink(),
             on_frame=frames,
             should_cancel=should_cancel,
+            rule_settings=rule_settings,
         )
     finally:
         frames.flush()
