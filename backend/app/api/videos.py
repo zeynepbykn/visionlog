@@ -138,3 +138,26 @@ def get_video_preview(video_id: int, user: dict = Depends(require_organization))
         raise HTTPException(status_code=404, detail="Önizleme dosyası diskte bulunamadı.")
 
     return FileResponse(path=preview_file, headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/{video_id}/content")
+def get_video_content(video_id: int, user: dict = Depends(require_editor)):
+    """İşletme yöneticisine kayıtlı MP4'ü, zaman atlamayı destekleyerek sunar."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT file_path FROM videos WHERE id = %s AND organization_id = %s",
+            (video_id, user["organization_id"]),
+        ).fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="Video bulunamadı.")
+
+    path = Path(row[0]).resolve()
+    if not path.is_relative_to(VIDEOS_DIR.resolve()) or path.suffix.lower() != ".mp4" or not path.is_file():
+        raise HTTPException(status_code=404, detail="Video dosyası bulunamadı.")
+
+    return FileResponse(
+        path=path,
+        media_type="video/mp4",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )

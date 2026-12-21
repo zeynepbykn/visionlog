@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useProgressivePlayback } from '../composables/useProgressivePlayback.js'
-import { createZone, uploadVideo } from '../services/api.js'
+import VideoLibrary from './VideoLibrary.vue'
+import { createZone, getVideoContentUrl, uploadVideo } from '../services/api.js'
 import { polygonValidationError } from '../utils/polygon.js'
 
-const emit = defineEmits(['video-selected', 'playback-time'])
+const props = defineProps({ analysisLocked: Boolean })
+const emit = defineEmits(['video-selected', 'zone-changed', 'playback-time'])
 
 const videoUrl = ref('')
 const videoElement = ref(null)
@@ -45,7 +47,7 @@ const saveHint = computed(() => {
 })
 
 const canSaveZone = computed(() => videoReady.value && points.value.length >= 3
-  && !!zoneName.value.trim() && savedZoneId.value === null && !saving.value && !uploading.value)
+  && !!zoneName.value.trim() && savedZoneId.value === null && !props.analysisLocked && !saving.value && !uploading.value)
 
 function updatePoints(nextPoints) {
   points.value = nextPoints
@@ -53,7 +55,11 @@ function updatePoints(nextPoints) {
 }
 
 function markZoneChanged() {
-  if (savedZoneId.value !== null) message.value = 'Analiz için bölgeyi yeniden kaydedin.'
+  if (savedZoneId.value !== null) {
+    message.value = 'Analiz için bölgeyi yeniden kaydedin.'
+    resetPlayback()
+    emit('zone-changed')
+  }
   savedZoneId.value = null
 }
 
@@ -73,21 +79,49 @@ function selectVideo(event) {
     return
   }
 
-  if (videoUrl.value) URL.revokeObjectURL(videoUrl.value)
-  videoUrl.value = URL.createObjectURL(file)
-  videoName.value = file.name
+  openPreview(URL.createObjectURL(file), file.name, { file })
+  message.value = 'Video açılınca bölgenin köşelerini seçin.'
+  event.target.value = ''
+}
+
+function releasePreview() {
+  if (videoUrl.value.startsWith('blob:')) URL.revokeObjectURL(videoUrl.value)
+}
+
+function openPreview(url, name, { file = null, videoId = null } = {}) {
+  releasePreview()
+  resetPlayback()
+  emit('video-selected')
+  videoUrl.value = url
+  videoName.value = name
   videoReady.value = false
   selectedFile.value = file
-  uploadedVideoId.value = null
+  uploadedVideoId.value = videoId
   savedZoneId.value = null
   zoneName.value = ''
+  points.value = []
   rectangleStart.value = null
   drawing.value = true
+}
+
+function selectSavedVideo(video) {
+  if (uploading.value || saving.value || video.id === uploadedVideoId.value) return
+  openPreview(getVideoContentUrl(video.id), video.filename, { videoId: video.id })
+  message.value = 'Kayıtlı bir bölge seçin veya yeni bir bölge çizin.'
+}
+
+function selectSavedZone(zone) {
+  if (uploading.value || saving.value || props.analysisLocked
+    || zone.video_id !== uploadedVideoId.value || zone.id === savedZoneId.value) return
+
   resetPlayback()
-  updatePoints([])
-  message.value = 'Video açılınca bölgenin karşılıklı iki köşesine tıklayın.'
-  emit('video-selected', file)
-  event.target.value = ''
+  emit('zone-changed')
+  rectangleStart.value = null
+  points.value = zone.points
+  zoneName.value = zone.name
+  savedZoneId.value = zone.id
+  drawing.value = false
+  message.value = 'Kayıtlı bölge seçildi. Analizi başlatabilirsiniz.'
 }
 
 async function uploadSelectedVideo() {
@@ -135,7 +169,7 @@ async function saveZone() {
 }
 
 function addPoint(event) {
-  if (!videoReady.value || saving.value || !drawing.value || savedZoneId.value !== null) return
+  if (props.analysisLocked || !videoReady.value || saving.value || !drawing.value || savedZoneId.value !== null) return
 
   const bounds = event.currentTarget.getBoundingClientRect()
   if (!bounds.width || !bounds.height) return
@@ -191,13 +225,19 @@ function changeShape(event) {
 
 defineExpose({ startProgressivePlayback, appendAnalysisFrames, finishProgressivePlayback })
 
-onBeforeUnmount(() => {
-  if (videoUrl.value) URL.revokeObjectURL(videoUrl.value)
-})
+onBeforeUnmount(releasePreview)
 </script>
 
 <template>
   <section aria-labelledby="zone-title">
+    <VideoLibrary
+      :video-id="uploadedVideoId"
+      :zone-id="savedZoneId"
+      :disabled="uploading || saving"
+      :zone-locked="analysisLocked"
+      @select-video="selectSavedVideo"
+      @select-zone="selectSavedZone"
+    />
     <div :class="{ 'upload-start': !videoUrl }">
       <svg v-if="!videoUrl" width="72" height="62" viewBox="0 0 72 62" aria-hidden="true">
         <rect x="10" y="5" width="52" height="42" rx="4" style="fill: var(--accent-light)" transform="rotate(-9 36 26)" />
@@ -222,12 +262,12 @@ onBeforeUnmount(() => {
       <div class="tools">
         <div class="zone-field">
           <label for="shape-mode">Bölge şekli</label>
-          <select id="shape-mode" :value="shape" :disabled="saving || savedZoneId !== null" @change="changeShape">
+          <select id="shape-mode" :value="shape" :disabled="analysisLocked || saving || savedZoneId !== null" @change="changeShape">
             <option value="rectangle">Dikdörtgen</option>
             <option value="polygon">Çokgen</option>
           </select>
         </div>
-        <button type="button" @click="drawing = !drawing">
+        <button type="button" :disabled="analysisLocked" @click="drawing = !drawing">
           {{ drawing ? 'Oynatma kontrollerini aç' : 'Bölge çizmeye dön' }}
         </button>
       </div>
@@ -235,6 +275,7 @@ onBeforeUnmount(() => {
       <p v-if="analysisFrames.length">Kırmızı kutu: çizilen bölgede. Yeşil kutu: bu bölgenin dışında; genel güvenlik değerlendirmesi değildir.</p>
       <div class="video-frame">
         <video
+          :key="videoUrl"
           ref="videoElement"
           :src="videoUrl"
           preload="auto"
@@ -301,9 +342,9 @@ onBeforeUnmount(() => {
     <div v-if="videoUrl" class="tools zone-actions">
       <div class="zone-field">
         <label for="zone-name">Bölge adı</label>
-        <input id="zone-name" v-model="zoneName" type="text" :disabled="saving" @input="markZoneChanged" />
+        <input id="zone-name" v-model="zoneName" type="text" :disabled="analysisLocked || saving" @input="markZoneChanged" />
       </div>
-      <button type="button" :disabled="points.length === 0 || saving" @click="clearPoints">
+      <button type="button" :disabled="analysisLocked || points.length === 0 || saving" @click="clearPoints">
         Bölgeyi temizle
       </button>
       <button type="button" :disabled="!canSaveZone" :aria-describedby="saveHint && saveHint !== message ? 'zone-save-hint' : undefined" @click="saveZone">

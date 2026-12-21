@@ -1,11 +1,15 @@
 from fastapi.testclient import TestClient
 
+from app.api import videos
 from app.auth import require_user
 from app.db.database import get_connection
 from app.main import app
 
 
-def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
+def test_resources_are_scoped_to_the_signed_in_organization(tmp_path, monkeypatch, mp4_bytes):
+    monkeypatch.setattr(videos, "VIDEOS_DIR", tmp_path)
+    clip = tmp_path / "other.mp4"
+    clip.write_bytes(mp4_bytes)
     image = tmp_path / "evidence.jpg"
     image.write_bytes(b"test evidence")
     points = [[0, 0], [1, 0], [1, 1]]
@@ -15,8 +19,8 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
         ).fetchone()[0]
         video_id = conn.execute(
             """INSERT INTO videos (organization_id, filename, file_path, preview_path)
-               VALUES (%s, 'other.mp4', 'other.mp4', %s) RETURNING id""",
-            (org_id, str(image)),
+               VALUES (%s, 'other.mp4', %s, %s) RETURNING id""",
+            (org_id, str(clip), str(image)),
         ).fetchone()[0]
         zone_id = conn.execute(
             """INSERT INTO zones (video_id, name, points)
@@ -57,6 +61,7 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
         f"/api/analyses/{analysis_id}/frames",
         f"/api/events/{event_id}/evidence",
     ]
+    content_path = f"/api/videos/{video_id}/content"
     review_path = f"/api/events/{event_id}/review"
     decision = {"decision": "confirmed", "note": "checked"}
     try:
@@ -66,6 +71,7 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
             assert video_id not in {video["id"] for video in response.json()}
             assert client.get("/api/analyses/active").json() is None
             assert client.post(f"/api/analyses/{analysis_id}/cancel").status_code == 404
+            assert client.get(content_path).status_code == 404
             history = client.get("/api/analyses")
             assert history.status_code == 200
             assert not {analysis_id, second_analysis_id}.intersection(
@@ -80,6 +86,15 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
             assert client.put(review_path, json=decision).status_code == 404
 
             user["organization_id"] = org_id
+            assert client.get(content_path).status_code == 403
+            user["role"] = "business_admin"
+            video = client.get(content_path, headers={"Range": "bytes=0-31"})
+            assert video.status_code == 206
+            assert video.headers["content-type"] == "video/mp4"
+            assert video.headers["content-range"] == f"bytes 0-31/{len(mp4_bytes)}"
+            assert video.headers["cache-control"] == "private, no-store"
+            assert video.content == mp4_bytes[:32]
+            user["role"] = "event_reviewer"
             assert {video["id"] for video in client.get("/api/videos").json()} == {video_id}
             first_page = client.get("/api/analyses?limit=1").json()
             assert first_page["next_before_id"] == second_analysis_id

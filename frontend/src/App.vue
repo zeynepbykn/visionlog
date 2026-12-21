@@ -45,7 +45,7 @@ const {
 const {
   uploadedVideoId, savedZoneId, analysisId, analysisStatus, analysisError,
   starting, isActive, canStart, eventsRefreshToken, videoZoneSetup, playbackTimeS,
-  resetForNewVideo, startSelectedAnalysis,
+  resetForNewVideo, resetAnalysisView, startSelectedAnalysis,
 } = useAnalysis(canEdit, () => { selectedEvent.value = null }, activeAnalysis, refreshActive)
 
 const stage = computed(() => {
@@ -150,7 +150,9 @@ async function signOut() {
       <VideoZoneSetup
         v-if="canEdit"
         ref="videoZoneSetup"
+        :analysis-locked="isActive || starting"
         @video-selected="resetForNewVideo"
+        @zone-changed="resetAnalysisView"
         v-model:video-id="uploadedVideoId"
         v-model:zone-id="savedZoneId"
         @playback-time="playbackTimeS = $event"

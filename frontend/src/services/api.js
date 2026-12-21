@@ -7,6 +7,14 @@ export function uploadVideo(file) {
   return apiRequest('/api/videos', { method: 'POST', body: formData })
 }
 
+export function listVideos() {
+  return apiRequest('/api/videos', { signal: AbortSignal.timeout(10000) })
+}
+
+export function getVideoContentUrl(videoId) {
+  return `/api/videos/${encodeURIComponent(videoId)}/content`
+}
+
 export function createZone(videoId, name, points) {
   return apiRequest(`/api/videos/${encodeURIComponent(videoId)}/zones`, {
     method: 'POST',

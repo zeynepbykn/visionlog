@@ -116,6 +116,7 @@ senaryolarının uygulanmış API listesi değildir.
 | --- | --- | --- |
 | Video yükle | `POST /api/videos` | `multipart/form-data` içinde `file` (MP4); yanıtta `id`, `filename`, `status` |
 | Video bilgisi | `GET /api/videos/{video_id}` | Video kimliğiyle durum ve güvenli önizleme bilgisi |
+| Kayıtlı MP4 | `GET /api/videos/{video_id}/content` | İşletme yöneticisi kendi videosunu oynatabilir. Zaman atlama için HTTP aralık istekleri desteklenir. |
 | Önizleme | `GET /api/videos/{video_id}/preview` | Hazırsa görsel; hazır değilse açık hata |
 | Bölge kaydet | `POST /api/videos/{video_id}/zones` | JSON: `name`, `points`; yanıtta `id`, `video_id`, `name`, `points` |
 | Bölgeleri listele | `GET /api/videos/{video_id}/zones` | Videoya bağlı bölge listesi |

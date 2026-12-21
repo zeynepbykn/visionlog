@@ -29,9 +29,13 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
   }
 
   function resetForNewVideo() {
-    stopPolling()
+    resetAnalysisView()
     uploadedVideoId.value = null
     savedZoneId.value = null
+  }
+
+  function resetAnalysisView() {
+    stopPolling()
     analysisId.value = null
     analysisStatus.value = ''
     analysisError.value = ''
@@ -117,6 +121,7 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
     videoZoneSetup,
     playbackTimeS,
     resetForNewVideo,
+    resetAnalysisView,
     startSelectedAnalysis,
   }
 }
