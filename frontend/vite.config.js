@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
+  esbuild: { jsx: 'automatic' },
   server: {
     port: 5173,
     strictPort: true,
@@ -12,3 +13,4 @@ export default defineConfig({
     },
   },
 })
+

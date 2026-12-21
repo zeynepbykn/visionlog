@@ -1,48 +1,52 @@
 # VisionLog
 
-Bölge Tabanlı İş Güvenliği Olay Tespit ve İnceleme Platformu.
+VisionLog, kayıtlı kamera görüntülerinde **yasak bölgeye girişleri** bulmaya
+yardımcı olan bir iş güvenliği prototipidir. Kullanıcı, videonun tamamını
+baştan sona izlemek zorunda kalmadan olası ihlalleri zaman bilgisi ve kanıt
+görüntüsüyle inceleyebilir.
 
-## Kapsam ve mevcut durum (27 Kasım 2026)
+## Örnek kullanım
 
-Ders prototipi, kullanımına izin verilen MP4 kayıtlarını yerel ortamda analiz etmek
-için geliştirilmektedir. Planlanan ilk olay zinciri; kişi tespiti ve takibi, tanımlı
-bölgenin kontrolü, olayın kanıt görüntüsüyle kaydı ve web arayüzünde incelenmesidir.
-Baret ve bölgedeki kişi kapasitesi de proje kapsamındaki kurallardır. Gerçek fabrika
-kurulumu ve canlı IP kamera bağlantısı bu dönem prototipinin tamamlanmış işlevleri
-değildir; fabrika kayıtlarıyla olası pilot, gerekli izinler sağlanırsa ayrıca yapılır.
+Bir atölyede, çalışan bir makinenin çevresine ayrılan güvenlik alanına
+vardiya boyunca kimsenin girip girmediğini kontrol etmek istediğinizi düşünün.
 
-`main` dalında `/health` API'si ve kişi tespiti/takibi için ilk kod bulunur.
-Bölge geometrisi, kişi sayımı, testler ve **yerel** MP4 önizleme/bölge çizimi
-Zeynep'in `feat/zeynep-zone-geometry` dalındadır; henüz `main`e alınmamıştır.
-Bu ekranda video sunucuya yüklenmez. Sude'nin API/PostgreSQL çalışması da ayrı
-bir daldadır. Olay oluşturma ve web ekranına kayıt zinciri, baret modeli
-eğitimi ve kullanıcı yetkilendirmesi doğrulanmış uçtan uca işlevler değildir.
-[Ortak veri sözleşmesindeki](docs/contracts.md) alan adları ve açık
-entegrasyon işleri kod yazmadan önce okunmalıdır.
+1. **Videoyu yükleyin.** Kullanım izniniz olan MP4 kaydını seçip önizleyin.
+2. **Bölgeyi çizin.** Makinenin çevresindeki alanı görüntü üzerinde dikdörtgen
+   veya çokgen olarak işaretleyin. Bölgeye ad verip kaydedin.
+3. **Analizi başlatın.** VisionLog kişileri kareler boyunca takip eder.
+   Aynı kişiyi art arda yeterli sayıda karede bölge içinde gördüğünde bir
+   olay oluşturur. Kişi içeride kaldığı sürece her kare için yeni olay açmaz.
+4. **Olayları inceleyin.** Listeden bir olay seçerek videodaki zamanını ve
+   kanıt görüntüsünü kontrol edin. Olay inceleyicisi, tespiti **Doğrulandı**
+   veya **Yanlış Alarm** olarak işaretleyebilir ve not ekleyebilir.
 
-## Klasörler ve sorumlular
+## Bölgeye giriş nasıl belirlenir?
 
-| Yer | Planlanan iş / sorumlu |
-| --- | --- |
-| `backend/scripts/` | Veri hazırlama, baret modeli ve değerlendirme — Beiza Achmet |
-| `backend/app/vision/` | MP4 okuma, kişi tespiti ve takip; ByteTrack seçimini doğrulama — Kübra Topcu |
-| `backend/app/rules/geometry.py` | Zeynep dalında bölge geometrisi ve anlık kişi sayımı — Zeynep Baykan |
-| `backend/app/rules/` içindeki olay modülleri | Zamansal kurallar ve olay oluşturma — Fuat Efe Özdemir |
-| `backend/app/api/`, `db/`, `worker/` | FastAPI, PostgreSQL, analiz işi ve kayıt API'leri — Sude Özbay |
-| `frontend/src/components/VideoZoneSetup.vue` | Zeynep dalında yerel MP4 önizleme ve bölge çizimi — Zeynep Baykan |
-| `frontend/src/` içindeki diğer ekran ve servisler | Sunucuya yükleme/API bağlantıları — Sude ile Zeynep; olay listesi ve kanıt inceleme — Fuat |
-| `backend/tests/` | Her üyenin kendi modülü için kontrolleri; bütünleşik testler — tüm ekip |
-| `docs/` | Görev takibi, ortak kararlar, veri ve deneme kayıtları — tüm ekip |
+VisionLog, kişinin zemindeki konumunu tahmin etmek için görüntüde kişiyi
+çevreleyen kutunun alt kenarının orta noktasını kullanır. Örneğin bir
+çalışanın kolu çizginin ötesine uzansa bile bu nokta dışarıda kaldığı
+sürece sistem kişiyi bölgenin içinde saymaz.
 
-Kod yazmadan önce: [veri sözleşmesi](docs/contracts.md) →
-[Git çalışma düzeni](CONTRIBUTING.md) → [Windows kurulumu](docs/setup.md) →
-[güncel görevler](docs/tasks.md).
+Kamera açısı veya kişinin başka bir nesnenin arkasında kalması bu tahmini
+etkileyebilir. Bu nedenle olay kayıtları insan incelemesine sunulur.
 
-## Ders teslimleri
+## Prototipin kapsamı
 
-Fizibilite raporu teslim edilmiştir. İsterler Raporu 24 Kasım–2 Aralık,
-TEYDEB öneri dosyası 15–16 Aralık, sunum ve final raporu 22–30 Aralık 2026
-takvimindedir. Haftalık geliştirme adımları [görev listesinde](docs/tasks.md)
-tutulur.
+Mevcut sürüm yerel ortamda kayıtlı MP4 videolarını işler. Canlı kamera
+bağlantısı ve baret ihlali henüz desteklenmez. Bölge başına yasak giriş
+veya kişi kapasitesi kuralıyla analiz yapılabilir.
+Video, analiz ve olay kayıtlarına erişim işletme ve kullanıcı rolüne göre
+sınırlandırılır. Ekip yönetimi ekranı henüz yoktur.
 
-Video dosyaları, veri kümeleri, model ağırlıkları ve gerçek şifreler Git'e eklenmez.
+## Yerel kurulum
+
+Uygulamayı kendi bilgisayarınızda denemek için [Windows kurulum rehberini](docs/setup.md)
+izleyin. [Arayüz rehberinde](frontend/README.md) web uygulamasını başlatma
+adımlarını bulabilirsiniz.
+
+Görüntü işleme için YOLOv8 ve ByteTrack, web arayüzü için Vue, sunucu ve
+veritabanı için FastAPI ve PostgreSQL kullanılır.
+
+## Proje ekibi
+
+Beiza Achmet · Kübra Topcu · Zeynep Baykan · Fuat Efe Özdemir · Sude Özbay

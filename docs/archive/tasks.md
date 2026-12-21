@@ -37,6 +37,30 @@ Bu tablo yalnızca incelenen depo durumudur; ekip üyelerinin kendi bilgisayarı
 henüz gönderilmemiş çalışmaları hakkında karar vermez. Her açık işin teknik
 ayrıntısı `docs/contracts.md` içindedir.
 
+## 30 Kasım'da Zeynep dalında doğrulanan durum
+
+`feat/zeynep-zone-geometry` dalında hazırlanmış çokgenle kare sonucu üretimi,
+yerel MP4 önizlemesi, bölge çizimi, video yükleme ve bölge kaydetme istekleri
+bulunur. Bu dalda backend testleri (sağlık kontrolü dahil 22 test), beş frontend
+testi ve frontend derlemesi geçti. API ve veritabanı Sude'nin ayrı dalında olduğu
+için gerçek video yükleme/bölge kaydetme işlemleri henüz uçtan uca doğrulanmadı.
+Kübra'nın sözleşme biçimindeki kare çıktısı PR #5 ile `integration/first-flow`
+dalına alındı. Bu çıktıyı bölge hesabına, ardından Fuat'ın olay motoruna bağlamak
+ortak entegrasyon işidir. Bu işler tamamlanmış olarak işaretlenmez.
+
+## İlk akışın entegrasyon durumu
+
+Kübra, Zeynep, Fuat ve Sude dalları `integration/first-flow` dalında birleşti.
+`feat/first-flow-wiring` dalındaki ayrı bağlantı, takip karelerinden bölge hesabı
+ve `restricted_entry` olay bildirimlerini üretir. Aynı dalda ayrı worker,
+başlangıç/kapanış olay kaydı, kanıt dosyası üretimi ve analiz/olay arayüzü de
+eklendi. Yerel PostgreSQL, sahte kare ve JPEG kanıtını kapsayan 41 backend testi,
+6 frontend testi ve frontend derlemesi geçti. Sentetik MP4 gerçek modelle
+işlenip olaysız `completed` oldu; gerçek kişi içeren izinli bir klipte olay
+tespiti ve tarayıcı akışı henüz doğrulanmadı. Bu iki kontrol tamamlanmadan
+çalışır bütünleşik sürüm olarak `main`e alınmaz. Görüntü erişimi için yetki
+kontrolü tamamlanmadığından gerçek fabrika görüntüleriyle kullanılmaz.
+
 ## Ders kilometre taşları
 
 | Teslim | Planlanan zaman |

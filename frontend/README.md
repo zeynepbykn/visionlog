@@ -1,24 +1,39 @@
-# Frontend — ekip görevleri
+# VisionLog arayüzü
 
-Minimal Vue/Vite başlangıcı `main`de yalnızca backend sağlık kontrolünü gösterir.
-Yerel MP4 önizleme ve bölge çizme ekranı Zeynep'in ayrı dalındadır; video
-sunucuya yüklenmez. Bölge kaydetme ve olay ekranları henüz bağlanmamıştır.
-Raporda Node.js 22.18 planlanmıştır; kurulum bu sürümle doğrulanmalıdır.
+Yöneticiler MP4 yükleyebilir, bölge çizebilir ve yasak giriş analizini
+başlatabilir. Olay inceleyicisi (`event_reviewer`) değerlendirme kararını
+ve notunu sunucuya kaydedebilir.
 
-Node hazır olduğunda bu klasörde `npm install`, ardından `npm run dev` çalıştırılır.
-`npm run build` derleme kontrolüdür. Yeni başlangıç projesi oluşturmayın.
-Zeynep'in dalındaki `package-lock.json` `main`e alındıktan sonra `npm ci`
-kullanın; bu sırada oluşan ayrı kilit dosyasını `main`e göndermeyin.
-`node_modules` ve `dist` Git'e eklenmez.
-Geliştirmede Vite proxy backend'e yönlendirir; üretim dağıtımı ayrıca tasarlanır.
+## Yerel kurulum
 
-## Planlanan prototip ekranları
+Node.js 22.12 veya üzeri gerekir. `frontend` klasöründe `npm ci` ile
+bağımlılıkları kurun, ardından `npm run dev` ile arayüzü başlatın.
+Tarayıcıda [VisionLog](http://127.0.0.1:5173) adresini açın.
 
-- MP4 seçimi, yerel önizleme ve çokgen bölge çizme/temizleme — Zeynep Baykan'ın dalında.
-- Video yükleme ve bölge kaydetme API bağlantıları — Sude Özbay ile birlikte.
-- Analiz başlatma, durum sorgulama ve arayüzün API bağlantıları — Sude Özbay.
-- Olay listesi ve kanıt görüntüsüyle inceleme — Fuat Efe Özdemir.
+Vite, API isteklerini `http://127.0.0.1:8000` adresine yönlendirir.
+Giriş için API ve PostgreSQL, analiz için ayrıca worker çalışmalıdır.
+Ayrıntılar için [kurulum rehberine](../docs/setup.md) bakın.
 
-Önce `docs/contracts.md` ile uyumlu örnek verilerle çalışılabilir. Örnek
+- `npm test` bölge doğrulama ve API istek testlerini çalıştırır.
+- `npm run build` arayüzü derler.
+
+## Arayüz kaynakları
+
+- [App.vue](src/App.vue) oturumu kontrol eder, analizi başlatır, durumunu
+  takip eder ve olay inceleme bileşenlerini gösterir.
+- Zeynep Baykan'ın [VideoZoneSetup.vue](src/components/VideoZoneSetup.vue)
+  bileşeni MP4 seçimi, önizleme, yükleme ve bölge çizme, temizleme ve kaydetme
+  işlemlerini yönetir.
+- Fuat Efe Özdemir'in [EventList.vue](src/components/EventList.vue) ve
+  [EventEvidencePanel.vue](src/components/EventEvidencePanel.vue) bileşenleri
+  olayları listeler ve kanıt görüntüsü üzerinden inceleme yapılmasını sağlar.
+- [api.js](src/services/api.js) video, bölge ve analiz isteklerini,
+  [authApi.js](src/services/authApi.js) oturum işlemlerini,
+  [eventsApi.js](src/services/eventsApi.js) ise olay, kanıt, analiz karesi ve
+  değerlendirme isteklerini yönetir.
+
+## Deneme verileri
+
+Önce [veri sözleşmesine](../docs/contracts.md) uygun örnek verilerle çalışılabilir. Örnek
 veriler gerçek analiz sonucu gibi gösterilmez. Ders prototipi kayıtlı MP4
 videolarını işler; canlı kamera bağlantısı bu aşamanın parçası değildir.

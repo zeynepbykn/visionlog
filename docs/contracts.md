@@ -23,9 +23,9 @@ kuralları proje kapsamında kalır; ilk bütünleşik deneme yasak bölge olay�
 - Kişinin bölge noktası, normalize kutusunun alt orta noktasıdır.
 - Ders prototipinde aynı anda tek analiz çalışması hedeflenir; ikinci başlatma
   isteği HTTP 409 ile reddedilir. Kodla doğrulanana kadar tamamlanmış sayılmaz.
-- Kullanıcı hesabı, işletme ve roller proje kapsamındadır. Bunlar uygulanana
-  kadar geliştirme API'si yalnızca yerel, kontrollü denemede kullanılır;
-  geliştirme ortamındaki varsayılan işletme gerçek yetkilendirme değildir.
+- API, işletmeyi oturumdaki kullanıcıdan alır. Bölgeler ve analizler videonun
+  işletmesine bağlıdır. Olay ve kanıt erişimi de aynı işletmeyle sınırlıdır.
+  Platform yöneticisi işletme kaynaklarına erişemez.
 
 ## Takip → bölge hesabı: hedef kare verisi
 
@@ -64,23 +64,45 @@ olur. Takip kaybı kişinin kesin çıktığı veya ihlalin bittiği anlamına g
 }
 ```
 
-Zeynep'in dalındaki `person_in_polygon(bbox_xyxy, points)` işlevi her kişi için
-`in_zone` sonucunu, `count_people_in_polygon` işlevi anlık sayıyı hesaplar.
-Bu işlevler ve örnek kare zarfı henüz `main`de birleştirilmemiştir; Kübra,
-Zeynep ve Fuat aynı biçimi kullanarak bağlayacaktır. `person_count` o karede
-bölge içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
+Zeynep'in dalındaki `person_in_polygon(bbox_xyxy, points)` tek kişinin `in_zone`
+sonucunu, `count_people_in_polygon` ise anlık sayıyı hesaplar. Video analizinde
+`prepare_polygon(points)` bölgeyi analiz başında bir kez doğrular;
+`build_zone_frame_result(frame_data, zone_id, prepared_polygon)` aynı hazırlanmış
+bölgeyi her karede kullanarak yukarıdaki `track_states` ve `person_count` sonucunu
+üretir. `frame_data` bu belgedeki kare biçiminde olmalıdır. Kübra'nın
+`integration/first-flow` dalındaki `process_video_frame` çıktısı bu alan adlarını
+kullanır; iki işlev gerçek kare akışında henüz birbirine bağlanmamıştır.
+Kimliği `null` olan kişi anlık sayıya katılır, kimliği `null` olarak korunur.
+
+```python
+prepared_polygon = prepare_polygon(points)  # Analiz başında bir kez.
+result = build_zone_frame_result(frame_data, zone_id, prepared_polygon)  # Her karede.
+```
+
+`feat/first-flow-wiring` dalındaki `process_video_zones`, Kübra'nın
+`analyze_video` geri çağrısını bu bölge hesabına ve Fuat'ın `EventEngine`
+işlevine bağlar. Başlayan ve kapanan olayları `EventSink` aynı veritabanı satırına
+yazar; ayrı worker `queued` işleri alıp durumlarını günceller. Yerel PostgreSQL
+ve izinli kişi içeren MP4 ile olay açma/kapatma ve kanıt sunumu doğrulandı.
+`person_count` o karede bölge
+içinde veya sınırında olan kutuların sayısıdır; zamansal olay kararı değildir.
 
 ## Olay motoru → kayıt: hedef olay verisi
-
 İlk olay türü `restricted_entry` olur. Hedef olay verisinde `analysis_id`,
 `organization_id`, `video_id`, `zone_id`, `track_id`, `event_type`,
 `started_at_s`, `ended_at_s` (devam ediyorsa `null`), `evidence_timestamp_s`
 ve sunucu içindeki `evidence_path` bulunur. Geliştirme aşamasındaki geçici
 işletme kimliği kullanıcı yetkilendirmesi yerine geçmez.
+Yeni olayların `metadata.detections` alanı yalnızca kanıt karesindeki
+`track_id`, normalize `bbox_xyxy` ve `in_zone` değerlerini taşır. Kanıt ekranı
+bu verilerden kutuları çizer; bütün video kareleri depolanmaz. `in_zone=false`,
+kişinin yalnızca ilgili çizilmiş bölgenin dışında olduğunu belirtir.
 Kapasite olayı bölge düzeyinde olduğundan `track_id` boş olabilir. İşletme
 ilişkisi olayın kaydından inceleme ekranına kadar korunmalıdır.
 
-Devam eden aynı ihlal her karede yeniden kaydedilmez. İstemciye sunucu dosya
+Devam eden aynı ihlal her karede yeniden kaydedilmez. Kişi 0,5 saniyeden kısa
+süre bölge dışında görünürse mevcut olay açık tutulur; daha uzun ayrılık yeni
+girişte ayrı olay oluşturabilir. İstemciye sunucu dosya
 yolu (`file_path`, `preview_path`, `evidence_path`) verilmez; video ve kanıta
 erişim kimlik veya kontrollü URL üzerinden sağlanır. Erişim yetkisi uygulanmadan
 gerçek fabrika görüntüleri bu API'ye yüklenmez.
@@ -94,14 +116,29 @@ senaryolarının uygulanmış API listesi değildir.
 | --- | --- | --- |
 | Video yükle | `POST /api/videos` | `multipart/form-data` içinde `file` (MP4); yanıtta `id`, `filename`, `status` |
 | Video bilgisi | `GET /api/videos/{video_id}` | Video kimliğiyle durum ve güvenli önizleme bilgisi |
+| Kayıtlı MP4 | `GET /api/videos/{video_id}/content` | İşletme yöneticisi kendi videosunu oynatabilir. Zaman atlama için HTTP aralık istekleri desteklenir. |
 | Önizleme | `GET /api/videos/{video_id}/preview` | Hazırsa görsel; hazır değilse açık hata |
 | Bölge kaydet | `POST /api/videos/{video_id}/zones` | JSON: `name`, `points`; yanıtta `id`, `video_id`, `name`, `points` |
 | Bölgeleri listele | `GET /api/videos/{video_id}/zones` | Videoya bağlı bölge listesi |
-| Analiz başlat | `POST /api/analyses` | JSON: `video_id`; yanıtta `id`, `status` |
-| Analiz durdur | `POST /api/analyses/{analysis_id}/cancel` | İptal isteği; henüz uygulanmadı |
+| Yasak giriş eşikleri | `GET /api/videos/{video_id}/zones/{zone_id}/restricted-entry` ve `PUT /api/videos/{video_id}/zones/{zone_id}/restricted-entry` | İşletme yöneticisi ardışık kare sayısını, takip kaybı toleransını ve bölge dışında bekleme süresini ayarlar. |
+| Kapasite eşikleri | `GET` ve `PUT /api/videos/{video_id}/zones/{zone_id}/capacity` | Kişi sınırı ve ardışık kare eşiği. Kapasite ayarı yapılmamış bölge için GET yanıtı `null`. |
+| Analiz başlat | `POST /api/analyses` | JSON: `video_id`, `zone_id` ve isteğe bağlı `rule_type` (`restricted_entry` veya `capacity_exceeded`); yalnızca seçilen bölge işlenir. Eşikler analiz kaydına kopyalanır. |
+| Aktif analiz | `GET /api/analyses/active` | Yöneticinin işletmesindeki etkin analiz ve video adı |
+| Analiz durdur | `POST /api/analyses/{analysis_id}/cancel` | Sıradaki analizi durdurur veya çalışan analiz için durdurma isteği kaydeder. Olay ve kanıt kayıtları korunur. |
+| İşletme özeti | `GET /api/overview` | İşletme yöneticisine işletme adı, inceleme bekleyen olay sayısı ve listesi ile son sonuçlanan analizleri döndürür. Aktif iş ayrı uçtan takip edilir. |
 | Durum sorgula | `GET /api/analyses/{analysis_id}` | Analizin güncel durumu |
 | Olayları listele | `GET /api/analyses/{analysis_id}/events` | Analize ait olaylar |
+| Analizli video kareleri | `GET /api/analyses/{analysis_id}/frames` | Video zamanına bağlı kişi kutuları ve bölge durumu; analiz sonrası tekrar oynatma |
 | Kanıtı aç | `GET /api/events/{event_id}/evidence` | Yetki kontrolünden sonra kanıt görüntüsü |
+| Olayı değerlendir | `PUT /api/events/{event_id}/review` | `decision` (`confirmed` / `false_positive`) ve `note`; yalnızca Olay İnceleyicisi rolü gerekir, değerlendiren kullanıcının kimliği olay kaydında henüz tutulmaz |
+
+Yerel prototipte `POST /api/auth/login`, `GET /api/auth/me` ve
+`POST /api/auth/logout` giriş akışını sağlar. API, kullanıcı oturumunu
+HttpOnly çerez ve veritabanındaki oturum kaydı ile doğrular. İzleyici yalnızca
+görüntüleyebilir; İşletme/Platform Yöneticisi video, bölge ve analiz oluşturabilir;
+Yalnızca Olay İnceleyicisi olay değerlendirebilir. İşletme bazında veri
+ayrımı henüz uygulanmadığı için gerçek kurum verileriyle çok işletmeli kullanım
+bu sürümün kapsamında değildir.
 
 Örnek bölge oluşturma gövdesi:
 
@@ -111,10 +148,11 @@ senaryolarının uygulanmış API listesi değildir.
 
 Zeynep'in dalındaki Vue bileşeni `VideoZoneSetup.vue`, `video-selected` olayında
 seçilen tarayıcı `File` nesnesini; `zone-updated` olayında normalize `points`
-dizisini üst bileşene iletir. Bunlar sunucuya yükleme veya veritabanına kayıt değildir.
-Sude ile Zeynep API bağlantısını eklediğinde `File` nesnesi `POST /api/videos`
-isteğindeki `file` alanına, bölge adı ve `points` ise ilgili video kimliğiyle
-`POST /api/videos/{video_id}/zones` isteğine gönderilir.
+dizisini üst bileşene iletir. Bileşenin ayrı düğmeleri seçilen `File` nesnesini
+`POST /api/videos` isteğindeki `file` alanına, bölge adı ve `points` dizisini ise
+yükleme yanıtındaki video kimliğiyle `POST /api/videos/{video_id}/zones` isteğine
+gönderir. İstek kodu ve API entegrasyon dalında birlikte çalışır; izinli MP4 ile
+yükleme, bölge kaydı, analiz ve olay kanıtı yerel veritabanında doğrulanmıştır.
 
 İş durumları: `queued` / `running` / `completed` / `failed` / `cancelled`.
 Başlatma isteği işi oluşturup döner; HTTP isteği içinde tüm video işlenmez.
@@ -122,16 +160,17 @@ Frontend başlangıçta durum sorgulaması kullanır; WebSocket zorunlu değildi
 Dosya türü/boyutu, geçersiz bölge, bulunmayan kimlik ve yetkisiz erişim için
 hata davranışları uygulanıp belgelenmelidir.
 
-## Mevcut kod ile hedef sözleşme arasındaki açık işler (27 Kasım 2026)
+## Mevcut kod ile hedef sözleşme arasındaki açık işler (1 Aralık 2026)
 
 | Yer / sorumlu | Mevcut durum | Gerekli uyum |
 | --- | --- | --- |
-| `main` takip kodu / Kübra | `process_video_frame` `(detections, frame)` döndürüyor; sözlüklerde `frame_number`, `timestamp_seconds`, `bbox`, `has_helmet` var; kimlik yoksa `-1`; takip algoritması çağrıda açık seçilmiyor | Kare zarfında `frame_index`, `timestamp_s`, `bbox_xyxy`, üç değerli `helmet_status` ve kimlik yoksa `null` kullanımı; ByteTrack seçimini doğrulama; gerekirse açık dönüştürücü |
-| Bölge işlevleri / Zeynep | Geometri, kişi sayımı ve yerel Vue önizlemesi kendi dalında çalışır; `main`de yoktur | Takip verisini `track_states` çıktısına bağlamak; video yükleme ve bölge kaydetme API'sini Sude ile bağlamak |
-| Olay kuralları / Fuat | Ortak `track_states` girdisi ve olay çıktısı henüz birleşmedi | Ardışık kareleri değerlendirip tekrar etmeyen `restricted_entry` olayı üretmek |
-| API dalı / Sude | Video, bölge, analiz ve olay rotalarının ilk kodu ayrı daldadır; analiz başlatma `queued` kaydı açar | Arka plan işini çalıştırmak; iptal ve önizleme üretimini tamamlamak; `pending`/`queued` durum adlarını eşitlemek |
-| API veri ve erişim / Sude | Olay tablosunda işletme/kişi kimliği ve başlangıç/bitiş alanları ayrı sütunlar olarak yok; video yanıtı sunucu dosya yolunu içeriyor, `/storage` doğrudan sunuluyor | Olay veri alanlarını Fuat'la eşlemek; istemciden dosya yolunu saklamak; gerçek görüntü öncesi yetki kontrolü ve güvenli dosya erişimini sağlamak |
+| Takip kodu / Kübra | İzinli kişi videosu worker ile işlendi; kişi kimliği olayda korundu | Farklı açılarda takip kalitesini değerlendirmek |
+| Bölge işlevleri / Zeynep | İzinli MP4 üzerinde bölge olayı oluştu; iki köşeli dikdörtgen çizimi ayrı dalda eklendi | Tarayıcıdaki çizim akışını elle kontrol etmek |
+| Olay kuralları / Fuat | Olay başlangıcı ve kapanışı tek DB satırında, kanıtla doğrulandı | Yanlış alarm örneklerini değerlendirmek |
+| API ve worker / Sude | Analiz `completed` oldu; olay ve JPEG kanıtı API'den okundu | Hata ve yetki akışlarını tamamlamak |
+| Veri ve erişim / Sude | Yerel dosya yolları API yanıtından çıkarıldı, kanıt dosyası kimlikle açılıyor | Gerçek görüntülerden önce yetki kontrolü/güvenli erişim tamamlanmalı |
 | Eğitim verisi / Beiza | Eğitim betiğinin veri sınıfları ve model çıktısı ortak `helmet_status` biçimiyle doğrulanmadı | Baret modelinin sınıflarını, kullanım koşullarını ve `unknown` davranışını belgelemek |
+| Olay değerlendirme / ekip | `feat/zone-review-ui` dalında yerel değerlendirme kaydı ve kanıt üstünde bölge çizimi var | Kullanıcı hesabı ve yetki kontrolüyle değerlendiren kişiyi kaydetmek |
 
 Bir dalın varlığı, ilgili işlevin `main` içinde veya uçtan uca çalıştığı anlamına
 gelmez. Açık işler kapatıldığında ilgili kodla birlikte bu tablo ve örnekler de güncellenir.
