@@ -1,0 +1,134 @@
+<script setup>
+import { nextTick, onMounted, ref } from 'vue'
+import EventList from './EventList.vue'
+import EventEvidencePanel from './EventEvidencePanel.vue'
+import { listAnalysisHistory } from '../services/api.js'
+
+defineProps({ canReview: Boolean })
+
+const statusLabels = { completed: 'Tamamlandı', failed: 'Başarısız', cancelled: 'Durduruldu' }
+const dateFormatter = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
+const entries = ref([])
+const nextBeforeId = ref(null)
+const loading = ref(false)
+const error = ref('')
+const selectedAnalysis = ref(null)
+const selectedEvent = ref(null)
+const refreshToken = ref(0)
+const pageTitle = ref(null)
+const detailTitle = ref(null)
+
+async function loadHistory(append = false) {
+  if (loading.value) return
+  loading.value = true
+  error.value = ''
+  try {
+    const { items, next_before_id } = await listAnalysisHistory(append ? nextBeforeId.value : null)
+    entries.value = append ? [...entries.value, ...items] : items
+    nextBeforeId.value = next_before_id
+  } catch (cause) {
+    error.value = cause.message
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => loadHistory())
+
+async function openAnalysis(analysis) {
+  selectedEvent.value = null
+  selectedAnalysis.value = analysis
+  await nextTick()
+  detailTitle.value?.focus()
+}
+
+async function backToHistory() {
+  selectedAnalysis.value = null
+  selectedEvent.value = null
+  await nextTick()
+  pageTitle.value?.focus()
+}
+
+function applyReview(event) {
+  selectedEvent.value = event
+  refreshToken.value++
+}
+</script>
+
+<template>
+  <main class="wrap workspace history">
+    <template v-if="!selectedAnalysis">
+      <header class="history-heading">
+        <div>
+          <h1 ref="pageTitle" tabindex="-1">Analiz geçmişi</h1>
+          <p>İşletmenizde sona eren analizleri açıp olayları ve kanıt karelerini inceleyin.</p>
+        </div>
+        <button type="button" class="btn outline" :disabled="loading" @click="loadHistory()">
+          Listeyi yenile
+        </button>
+      </header>
+      <p v-if="loading" role="status">Analizler yükleniyor…</p>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="!loading && !error && entries.length === 0">Henüz sonuçlanmış bir analiz yok.</p>
+
+      <ul v-if="entries.length" class="history-list" aria-label="Geçmiş analizler">
+        <li v-for="analysis in entries" :key="analysis.id">
+          <div class="history-name">
+            <strong>{{ analysis.video_name }}</strong>
+            <span>{{ analysis.zone_name || 'Bölge bilgisi yok' }}</span>
+          </div>
+          <time :datetime="analysis.created_at">{{ dateFormatter.format(new Date(analysis.created_at)) }}</time>
+          <span class="history-state" :data-status="analysis.status">{{ statusLabels[analysis.status] }}</span>
+          <button type="button" :aria-label="`${analysis.video_name}, analiz ${analysis.id} olaylarını aç`"
+            @click="openAnalysis(analysis)">Olayları aç</button>
+        </li>
+      </ul>
+      <button v-if="nextBeforeId !== null" type="button" class="more" :disabled="loading"
+        @click="loadHistory(true)">Daha eski analizler</button>
+    </template>
+    <template v-else>
+      <button type="button" class="btn outline history-back" @click="backToHistory">← Analiz geçmişine dön</button>
+      <h1 ref="detailTitle" tabindex="-1">{{ selectedAnalysis.video_name }}</h1>
+      <p>{{ selectedAnalysis.zone_name || 'Bölge bilgisi yok' }} ·
+        {{ dateFormatter.format(new Date(selectedAnalysis.created_at)) }} ·
+        {{ statusLabels[selectedAnalysis.status] }}</p>
+      <EventList
+        :analysis-id="selectedAnalysis.id"
+        :selected-event-id="selectedEvent?.id"
+        :refresh-token="refreshToken"
+        :visible-until-s="Infinity"
+        :archive-status="selectedAnalysis.status"
+        @select-event="selectedEvent = $event"
+      />
+      <EventEvidencePanel v-if="selectedEvent" :event="selectedEvent" :can-review="canReview"
+        :archive-status="selectedAnalysis.status" @review-event="applyReview" />
+    </template>
+  </main>
+</template>
+
+<style scoped>
+.history-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; flex-wrap: wrap; }
+.history-heading p { margin-block: 8px 0; }
+.history h1 { overflow-wrap: anywhere; }
+.history-list { list-style: none; padding: 0; margin: 26px 0 0; border-top: 1px solid var(--line); }
+.history-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto minmax(105px, auto) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.history-name { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.history-name span, .history time { color: var(--muted); font-size: .9rem; }
+.history-state { font-weight: 700; font-size: .9rem; }
+.history-state[data-status="failed"] { color: #a3223b; }
+.more { margin-top: 16px; }
+.history-back { margin-bottom: 20px; }
+.history > section:first-of-type { background: white; border: 1px solid var(--line); padding: clamp(12px, 2vw, 24px); }
+@media (max-width: 680px) {
+  .history-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .history-name { grid-column: 1 / -1; }
+  .history-list li button { justify-self: start; }
+}
+</style>

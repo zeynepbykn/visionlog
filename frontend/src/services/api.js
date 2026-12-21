@@ -22,6 +22,11 @@ export function startAnalysis(videoId, zoneId) {
   })
 }
 
+export function listAnalysisHistory(beforeId = null) {
+  const query = beforeId === null ? '' : `?before_id=${encodeURIComponent(beforeId)}`
+  return apiRequest(`/api/analyses${query}`, { signal: AbortSignal.timeout(10000) })
+}
+
 export function getAnalysis(analysisId) {
   return apiRequest(`/api/analyses/${encodeURIComponent(analysisId)}`, { signal: AbortSignal.timeout(10000) })
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { fetchAnalysisEvents } from '../services/eventsApi'
 
 const props = defineProps({
@@ -15,6 +15,7 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  archiveStatus: { type: String, default: null },
   visibleUntilS: {
     type: Number,
     default: 0,
@@ -22,6 +23,13 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['select-event'])
+const titleId = useId()
+const filterId = useId()
+const openEventLabel = computed(() => {
+  if (props.archiveStatus === 'cancelled') return 'Analiz durduruldu'
+  if (props.archiveStatus) return 'İhlal sonu gözlenmedi'
+  return 'Devam ediyor'
+})
 
 const events = ref([])
 const loading = ref(false)
@@ -61,7 +69,7 @@ function formatEventType(type) {
 }
 
 function formatTime(seconds) {
-  if (seconds === null || seconds === undefined) return 'Devam Ediyor'
+  if (seconds === null || seconds === undefined) return '—'
   return `${Number(seconds).toFixed(1)} sn`
 }
 
@@ -101,12 +109,12 @@ watch(() => props.refreshToken, () => loadEvents(true))
 </script>
 
 <template>
-  <section aria-labelledby="event-list-title">
+  <section :aria-labelledby="titleId">
     <div class="header-row">
-      <h2 id="event-list-title">Tespit Edilen Olaylar</h2>
+      <h2 :id="titleId">Tespit Edilen Olaylar</h2>
       <div class="controls">
-        <label for="event-type-filter">Olay türü</label>
-        <select id="event-type-filter" v-model="selectedType" :disabled="loading">
+        <label :for="filterId">Olay türü</label>
+        <select :id="filterId" v-model="selectedType" :disabled="loading">
           <option value="all">Tümü</option>
           <option v-for="type in availableTypes" :key="type" :value="type">
             {{ formatEventType(type) }}
@@ -125,7 +133,7 @@ watch(() => props.refreshToken, () => loadEvents(true))
       <button type="button" @click="loadEvents">Tekrar dene</button>
     </div>
     <p v-else-if="filteredEvents.length === 0" role="status">
-      Bu video anına kadar gösterilecek olay bulunmamaktadır.
+      {{ archiveStatus ? 'Bu analizde gösterilecek olay bulunamadı.' : 'Bu video anına kadar gösterilecek olay bulunamadı.' }}
     </p>
 
     <div v-else class="event-scroll" role="region" aria-label="Olay tablosu" tabindex="0">
@@ -155,7 +163,7 @@ watch(() => props.refreshToken, () => loadEvents(true))
           <td>{{ formatTime(item.ended_at_s) }}</td>
           <td>
             <span class="status-badge">
-              {{ item.ended_at_s === null || item.ended_at_s === undefined ? 'Devam Ediyor' : 'Tamamlandı' }}
+              {{ item.ended_at_s == null ? openEventLabel : 'Tamamlandı' }}
             </span>
           </td>
           <td>{{ item.review_status === 'confirmed' ? 'Doğrulandı' : item.review_status === 'false_positive' ? 'Yanlış Alarm' : 'Bekliyor' }}</td>

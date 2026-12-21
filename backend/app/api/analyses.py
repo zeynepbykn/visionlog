@@ -9,9 +9,40 @@ from psycopg.rows import dict_row
 from app.db.analysis_lock import recover_interrupted
 from app.db.database import get_connection
 from app.auth import require_editor, require_organization, require_reviewer
-from app.schemas.analysis import AnalysisCreate, AnalysisResponse, EventResponse, EventReview
+from app.schemas.analysis import AnalysisCreate, AnalysisHistoryPage, AnalysisResponse, EventResponse, EventReview
 
 router = APIRouter(prefix="/api", tags=["analyses"])
+
+
+@router.get("/analyses", response_model=AnalysisHistoryPage)
+def list_analysis_history(
+    before_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=20, ge=1, le=50),
+    user: dict = Depends(require_organization),
+):
+    """İşletmenin sona ermiş analizlerini en yeni işten başlayarak sayfalar."""
+    query = """
+        SELECT a.id, v.filename AS video_name, z.name AS zone_name, a.status, a.created_at
+        FROM analyses a
+        JOIN videos v ON v.id = a.video_id
+        LEFT JOIN zones z ON z.id = a.zone_id AND z.video_id = v.id
+        WHERE v.organization_id = %s AND a.status IN ('completed', 'failed', 'cancelled')
+    """
+    params = [user["organization_id"]]
+    if before_id is not None:
+        query += " AND a.id < %s"
+        params.append(before_id)
+    query += " ORDER BY a.id DESC LIMIT %s"
+    params.append(limit + 1)
+
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(query, params)
+            rows = cur.fetchall()
+    return {
+        "items": rows[:limit],
+        "next_before_id": rows[limit - 1]["id"] if len(rows) > limit else None,
+    }
 
 
 @router.post("/analyses", response_model=AnalysisResponse, status_code=201)

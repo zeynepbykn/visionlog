@@ -28,6 +28,12 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
                VALUES (%s, %s, 'completed') RETURNING id""",
             (video_id, zone_id),
         ).fetchone()[0]
+        second_analysis_id = conn.execute(
+            """INSERT INTO analyses (video_id, status)
+               VALUES (%s, 'failed') RETURNING id""",
+            (video_id,),
+        ).fetchone()[0]
+        conn.execute("INSERT INTO analyses (video_id, status) VALUES (%s, 'queued')", (video_id,))
         event_id = conn.execute(
             """INSERT INTO events (organization_id, analysis_id, video_id, zone_id, event_type,
                started_at_s, evidence_path)
@@ -58,6 +64,11 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
             response = client.get("/api/videos")
             assert response.status_code == 200
             assert video_id not in {video["id"] for video in response.json()}
+            history = client.get("/api/analyses")
+            assert history.status_code == 200
+            assert not {analysis_id, second_analysis_id}.intersection(
+                item["id"] for item in history.json()["items"]
+            )
             for url in paths:
                 assert client.get(url).status_code == 404, url
             assert client.post(paths[2], json={"name": "zone", "points": points}).status_code == 404
@@ -68,6 +79,15 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
 
             user["organization_id"] = org_id
             assert {video["id"] for video in client.get("/api/videos").json()} == {video_id}
+            first_page = client.get("/api/analyses?limit=1").json()
+            assert first_page["next_before_id"] == second_analysis_id
+            assert first_page["items"][0]["zone_name"] is None
+            assert first_page["items"][0]["status"] == "failed"
+            second_page = client.get(f"/api/analyses?limit=1&before_id={second_analysis_id}").json()
+            assert second_page["next_before_id"] is None
+            assert [(item["id"], item["video_name"], item["zone_name"]) for item in second_page["items"]] == [
+                (analysis_id, "other.mp4", "Other zone")
+            ]
             for url in paths:
                 assert client.get(url).status_code == 200, url
             response = client.put(review_path, json=decision)
@@ -76,11 +96,13 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
 
             user["role"] = "viewer"
             assert client.get(paths[4]).status_code == 200
+            assert client.get("/api/analyses").status_code == 200
             assert client.put(review_path, json=decision).status_code == 403
             assert client.post("/api/analyses", json={"video_id": video_id, "zone_id": zone_id}).status_code == 403
 
             user.update(role="platform_admin", organization_id=None)
             assert client.get("/api/videos").status_code == 403
+            assert client.get("/api/analyses").status_code == 403
     finally:
         app.dependency_overrides.pop(require_user, None)
         with get_connection() as conn:

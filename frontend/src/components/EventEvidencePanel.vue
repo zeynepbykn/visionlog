@@ -1,8 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { fetchVideoZones, getEventEvidenceUrl, saveEventReview } from '../services/eventsApi'
 
 const props = defineProps({
+  archiveStatus: { type: String, default: null },
   canReview: { type: Boolean, default: false },
   event: {
     type: Object,
@@ -11,6 +12,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['review-event'])
+const titleId = useId()
+const reviewNoteId = useId()
 
 const imageError = ref(false)
 const decision = ref('')
@@ -26,7 +29,7 @@ const evidenceUrl = computed(() => {
 })
 
 function formatTime(seconds) {
-  if (seconds === null || seconds === undefined) return 'Devam Ediyor'
+  if (seconds === null || seconds === undefined) return '—'
   return `${Number(seconds).toFixed(1)} sn`
 }
 
@@ -87,8 +90,8 @@ watch(
 </script>
 
 <template>
-  <section aria-labelledby="evidence-panel-title" class="evidence-panel">
-    <h2 id="evidence-panel-title">Olay ve Kanıt İnceleme</h2>
+  <section :aria-labelledby="titleId" class="evidence-panel">
+    <h2 :id="titleId">Olay ve Kanıt İnceleme</h2>
 
     <p v-if="!event" role="status">İncelemek için listeden bir olay seçin.</p>
 
@@ -161,7 +164,7 @@ watch(
           <dd>{{ formatTime(event.started_at_s) }}</dd>
 
           <dt>Bitiş</dt>
-          <dd>{{ formatTime(event.ended_at_s) }}</dd>
+          <dd>{{ !archiveStatus && event.ended_at_s == null ? 'Devam ediyor' : formatTime(event.ended_at_s) }}</dd>
 
           <dt>Değerlendirme</dt>
           <dd>{{ decision === 'confirmed' ? 'Doğrulandı' : decision === 'false_positive' ? 'Yanlış Alarm' : 'Henüz değerlendirilmedi' }}</dd>
@@ -169,9 +172,9 @@ watch(
 
         <div v-if="canReview" class="review-section">
           <p class="caption">Olayı inceleyen görevli, görüntüye göre gerçek bir kural ihlali varsa “Doğrulandı”, tespit hatalıysa “Yanlış Alarm” seçer.</p>
-          <label for="review-note">İnceleme notu (isteğe bağlı)</label>
+          <label :for="reviewNoteId">İnceleme notu (isteğe bağlı)</label>
           <textarea
-            id="review-note"
+            :id="reviewNoteId"
             v-model="note"
             rows="3"
             :disabled="savingReview"

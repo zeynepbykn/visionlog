@@ -176,6 +176,8 @@ main.login-page { min-height:calc(100vh - 69px); background:var(--tint); }
   .site-header nav > a:not(:first-child) { order:2; }
   .site-header .account { width:calc(100% - 150px); justify-content:end; }
   .account span,.wide { display:none; }
+  .site-header .account-nav .account { width:auto; gap:8px; flex-wrap:wrap; }
+  .account-nav .account :is(.btn,button) { padding:8px 10px; font-size:13px; }
   .progress { display: grid; grid-template-columns: repeat(2,1fr); font-size: 14px; }
   .hero { padding-block:40px; }
   .hero h1 { font-size:clamp(28px,8.5vw,36px); }

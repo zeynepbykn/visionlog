@@ -31,7 +31,7 @@ def login(payload: LoginRequest, response: Response):
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
-                "SELECT id, email, name, role, organization_id, password_hash FROM users WHERE email = %s AND is_active",
+                "SELECT id, email, name, role, organization_id, password_hash FROM users WHERE email = %s AND is_active FOR SHARE",
                 (email,),
             )
             user = cur.fetchone()

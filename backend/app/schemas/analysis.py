@@ -27,6 +27,19 @@ class AnalysisResponse(BaseModel):
     created_at: datetime
 
 
+class AnalysisHistoryItem(BaseModel):
+    id: int
+    video_name: str
+    zone_name: str | None
+    status: Literal["completed", "failed", "cancelled"]
+    created_at: datetime
+
+
+class AnalysisHistoryPage(BaseModel):
+    items: list[AnalysisHistoryItem]
+    next_before_id: int | None
+
+
 class EventResponse(BaseModel):
     """Analiz sırasında yakalanan tek bir ihlal/olay kaydını döndürür."""
 
