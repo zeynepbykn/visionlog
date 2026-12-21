@@ -64,6 +64,8 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
             response = client.get("/api/videos")
             assert response.status_code == 200
             assert video_id not in {video["id"] for video in response.json()}
+            assert client.get("/api/analyses/active").json() is None
+            assert client.post(f"/api/analyses/{analysis_id}/cancel").status_code == 404
             history = client.get("/api/analyses")
             assert history.status_code == 200
             assert not {analysis_id, second_analysis_id}.intersection(
@@ -95,6 +97,8 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path):
             assert response.json()["review_status"] == "confirmed"
 
             user["role"] = "viewer"
+            assert client.get("/api/analyses/active").status_code == 403
+            assert client.post(f"/api/analyses/{analysis_id}/cancel").status_code == 403
             assert client.get(paths[4]).status_code == 200
             assert client.get("/api/analyses").status_code == 200
             assert client.put(review_path, json=decision).status_code == 403

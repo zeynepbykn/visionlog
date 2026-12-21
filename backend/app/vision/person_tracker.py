@@ -149,28 +149,29 @@ class PersonTracker:
         frame_index = 0
         all_frames_data: List[Dict[str, Any]] = []
 
-        while cap.isOpened():
-            ret, frame = cap.read()
-            if not ret:
-                break
+        try:
+            while cap.isOpened():
+                ret, frame = cap.read()
+                if not ret:
+                    break
 
-            # Mevcut kareyi işle ve sözleşme zarfını üret
-            frame_payload, current_frame = self.process_video_frame(
-                frame=frame,
-                frame_index=frame_index,
-                fps=fps,
-                analysis_id=analysis_id
-            )
+                # Mevcut kareyi işle ve sözleşme zarfını üret
+                frame_payload, current_frame = self.process_video_frame(
+                    frame=frame,
+                    frame_index=frame_index,
+                    fps=fps,
+                    analysis_id=analysis_id
+                )
 
-            # Bellek kontrolü: Uzun videolarda worker streaming yaparken RAM şişmesini önler
-            if collect_frames:
-                all_frames_data.append(frame_payload)
+                # Bellek kontrolü: Uzun videolarda worker streaming yaparken RAM şişmesini önler
+                if collect_frames:
+                    all_frames_data.append(frame_payload)
 
-            # Dışarıdan bir işlem hattı (Zeynep -> Fuat) bağlandıysa anlık olarak çalıştır
-            if on_frame_processed is not None:
-                on_frame_processed(frame_payload, current_frame)
+                # Dışarıdan bir işlem hattı (Zeynep -> Fuat) bağlandıysa anlık olarak çalıştır
+                if on_frame_processed is not None:
+                    on_frame_processed(frame_payload, current_frame)
 
-            frame_index += 1
-
-        cap.release()
+                frame_index += 1
+        finally:
+            cap.release()
         return all_frames_data

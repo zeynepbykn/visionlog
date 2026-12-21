@@ -9,7 +9,9 @@ from psycopg.rows import dict_row
 from app.db.analysis_lock import recover_interrupted
 from app.db.database import get_connection
 from app.auth import require_editor, require_organization, require_reviewer
-from app.schemas.analysis import AnalysisCreate, AnalysisHistoryPage, AnalysisResponse, EventResponse, EventReview
+from app.schemas.analysis import (
+    ActiveAnalysisResponse, AnalysisCreate, AnalysisHistoryPage, AnalysisResponse, EventResponse, EventReview,
+)
 
 router = APIRouter(prefix="/api", tags=["analyses"])
 
@@ -105,6 +107,58 @@ def require_owned_analysis(conn, analysis_id: int, organization_id: int) -> None
         raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
 
+@router.get("/analyses/active", response_model=ActiveAnalysisResponse | None)
+def get_active_analysis(user: dict = Depends(require_editor)):
+    """Seçili videodan bağımsız olarak işletmenin etkin işini döndürür."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """SELECT a.*, v.filename AS video_name
+                   FROM analyses a JOIN videos v ON v.id = a.video_id
+                   WHERE v.organization_id = %s AND a.status IN ('queued', 'running')
+                   ORDER BY a.id DESC LIMIT 1""",
+                (user["organization_id"],),
+            )
+            analysis = cur.fetchone()
+            if analysis is None or analysis["status"] == "queued":
+                return analysis
+
+            recover_interrupted(conn, analysis["id"])
+            cur.execute(
+                """SELECT a.*, v.filename AS video_name
+                   FROM analyses a JOIN videos v ON v.id = a.video_id
+                   WHERE a.id = %s AND v.organization_id = %s AND a.status IN ('queued', 'running')""",
+                (analysis["id"], user["organization_id"]),
+            )
+            return cur.fetchone()
+
+
+@router.post("/analyses/{analysis_id}/cancel", response_model=AnalysisResponse)
+def cancel_analysis(analysis_id: int, user: dict = Depends(require_editor)):
+    """Kuyruktaki işi sonlandırır, çalışan işe durdurma isteği bırakır."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """SELECT a.* FROM analyses a JOIN videos v ON v.id = a.video_id
+                   WHERE a.id = %s AND v.organization_id = %s FOR UPDATE OF a""",
+                (analysis_id, user["organization_id"]),
+            )
+            analysis = cur.fetchone()
+            if analysis is None:
+                raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
+            if analysis["status"] not in {"queued", "running"} or analysis["cancel_requested_at"] is not None:
+                return analysis
+            cur.execute(
+                """UPDATE analyses
+                   SET cancel_requested_at = NOW(),
+                       status = CASE WHEN status = 'queued' THEN 'cancelled' ELSE status END,
+                       finished_at = CASE WHEN status = 'queued' THEN NOW() ELSE finished_at END
+                   WHERE id = %s RETURNING *""",
+                (analysis_id,),
+            )
+            return cur.fetchone()
+
+
 @router.get("/analyses/{analysis_id}", response_model=AnalysisResponse)
 def get_analysis(analysis_id: int, user: dict = Depends(require_organization)):
     """Tek bir analiz işinin güncel durumunu döndürür."""
@@ -114,7 +168,7 @@ def get_analysis(analysis_id: int, user: dict = Depends(require_organization)):
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, video_id, zone_id, status, error_message, started_at, finished_at, created_at
+                SELECT id, video_id, zone_id, status, cancel_requested_at, error_message, started_at, finished_at, created_at
                 FROM analyses
                 WHERE id = %s
                 """,

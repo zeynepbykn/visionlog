@@ -134,7 +134,9 @@ export function useProgressivePlayback({ videoElement, drawing, message, onTime 
     else {
       waitingForAnalysis.value = false
       pauseVideo()
-      message.value = 'Analiz tamamlanamadı; video durduruldu.'
+      message.value = status === 'cancelled'
+      ? 'Analiz durduruldu. Kaydedilen olaylar geçmişte incelenebilir.'
+      : 'Analiz tamamlanamadı; video durduruldu.'
     }
   }
 

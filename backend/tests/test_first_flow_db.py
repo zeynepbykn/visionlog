@@ -171,3 +171,74 @@ def test_interrupted_worker_releases_analysis(trigger):
     finally:
         with get_connection() as conn:
             conn.execute("DELETE FROM videos WHERE id = %s", (video_id,))
+
+
+@pytest.mark.parametrize("running", [False, True])
+def test_cancel_analysis_preserves_existing_events(running, monkeypatch, tmp_path):
+    from itertools import count
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path))
+    with get_connection() as conn:
+        video_id = conn.execute(
+            "INSERT INTO videos (organization_id, filename, file_path) VALUES (1, 'cancel.mp4', 'cancel.mp4') RETURNING id"
+        ).fetchone()[0]
+        zone_id = conn.execute(
+            """INSERT INTO zones (video_id, name, points)
+               VALUES (%s, 'Test', '[[0,0],[1,0],[1,1],[0,1]]') RETURNING id""", (video_id,)
+        ).fetchone()[0]
+    try:
+        result = client.post("/api/analyses", json={"video_id": video_id, "zone_id": zone_id})
+        assert result.status_code == 201
+        job_id = result.json()["id"]
+        url = f"/api/analyses/{job_id}"
+        active = client.get("/api/analyses/active").json()
+        assert (active["id"], active["status"], active["video_name"]) == (job_id, "queued", "cancel.mp4")
+
+        if running:
+            class StoppableTracker:
+                def analyze_video(self, *, video_path, analysis_id, on_frame_processed, collect_frames):
+                    for index in range(4):
+                        if index == 3:
+                            response = client.post(url + "/cancel")
+                            assert response.status_code == 200
+                            assert response.json()["status"] == "running"
+                            assert response.json()["cancel_requested_at"]
+                            assert client.get("/api/analyses/active").json()["cancel_requested_at"]
+                            assert client.post("/api/analyses", json={"video_id": video_id, "zone_id": zone_id}).status_code == 409
+                        on_frame_processed({
+                            "analysis_id": analysis_id,
+                            "frame_index": index,
+                            "timestamp_s": float(index),
+                            "tracks": [{"track_id": 4, "bbox_xyxy": [0.2, 0.2, 0.4, 0.8]}],
+                        }, np.zeros((64, 64, 3), dtype=np.uint8))
+                    pytest.fail("Worker did not stop at the next checkpoint")
+
+            execute = runner.run_analysis
+            ticks = count()
+            monkeypatch.setattr(runner, "time", SimpleNamespace(monotonic=lambda: float(next(ticks))))
+            monkeypatch.setattr(runner, "run_analysis", lambda job, **kwargs: execute(
+                job, tracker_factory=StoppableTracker, **kwargs
+            ))
+            assert runner.run_once() is True
+        else:
+            assert client.post(url + "/cancel").json()["status"] == "cancelled"
+            assert runner.run_once() is False
+
+        result = client.get(url).json()
+        assert result["status"] == "cancelled"
+        assert result["finished_at"]
+        assert client.post(url + "/cancel").json() == result
+        assert client.get("/api/analyses/active").json() is None
+        assert any(item["id"] == job_id for item in client.get("/api/analyses").json()["items"])
+        if running:
+            frames = client.get(url + "/frames").json()
+            assert [frame["frame_index"] for frame in frames] == [0, 1, 2]
+            events = client.get(url + "/events").json()
+            assert len(events) == 1 and events[0]["ended_at_s"] is None
+            evidence = client.get(f"/api/events/{events[0]['id']}/evidence")
+            assert evidence.status_code == 200
+            assert evidence.content.startswith(b"\xff\xd8")
+    finally:
+        with get_connection() as conn:
+            conn.execute("DELETE FROM videos WHERE id = %s", (video_id,))

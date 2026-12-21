@@ -1,7 +1,7 @@
 """Kuyruktaki analizleri API isteğinden ayrı bir süreçte işler."""
 
 import argparse
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 import logging
 import time
@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 from app.config import get_storage_dir
 from app.db.analysis_lock import LOCK_NAMESPACE, recover_interrupted
 from app.db.database import get_connection
-from app.worker.pipeline import process_video_zones
+from app.worker.pipeline import AnalysisCancelled, process_video_zones
 
 logger = logging.getLogger(__name__)
 
@@ -61,12 +61,15 @@ def load_video_and_zones(video_id: int, zone_id: int | None) -> tuple[str, int, 
 
 
 def update_analysis_status(analysis_id: int, status: str, error_message: str | None = None) -> None:
-    if status not in {"completed", "failed"}:
+    if status not in {"completed", "failed", "cancelled"}:
         raise ValueError("Geçersiz bitiş durumu")
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                """UPDATE analyses SET status = %s, finished_at = NOW(), error_message = %s
+                """UPDATE analyses
+                   SET status = CASE WHEN cancel_requested_at IS NOT NULL THEN 'cancelled' ELSE %s END,
+                       finished_at = NOW(),
+                       error_message = CASE WHEN cancel_requested_at IS NULL THEN %s ELSE NULL END
                    WHERE id = %s AND status = 'running'""",
                 (status, error_message, analysis_id),
             )
@@ -175,7 +178,12 @@ class FrameSink:
         self._pending.clear()
 
 
-def run_analysis(analysis: dict[str, int], tracker_factory: Any = None, on_event: Any = None) -> None:
+def run_analysis(
+    analysis: dict[str, int], tracker_factory: Any = None, on_event: Any = None,
+    should_cancel: Callable[[], bool] | None = None,
+) -> None:
+    if should_cancel is not None and should_cancel():
+        raise AnalysisCancelled
     video_path, organization_id, zones = load_video_and_zones(analysis["video_id"], analysis["zone_id"])
     if tracker_factory is None:
         from app.vision.person_tracker import PersonTracker
@@ -193,9 +201,29 @@ def run_analysis(analysis: dict[str, int], tracker_factory: Any = None, on_event
             zones=zones,
             on_event=on_event if on_event is not None else EventSink(),
             on_frame=frames,
+            should_cancel=should_cancel,
         )
     finally:
         frames.flush()
+
+
+def cancellation_probe(analysis_id: int) -> Callable[[], bool]:
+    next_check = 0.0
+
+    def should_cancel() -> bool:
+        nonlocal next_check
+        now = time.monotonic()
+        if now < next_check:
+            return False
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT cancel_requested_at FROM analyses WHERE id = %s",
+                (analysis_id,),
+            ).fetchone()
+        next_check = now + 0.25
+        return row is None or row[0] is not None
+
+    return should_cancel
 
 
 def run_once() -> bool:
@@ -203,7 +231,9 @@ def run_once() -> bool:
         if analysis is None:
             return False
         try:
-            run_analysis(analysis)
+            run_analysis(analysis, should_cancel=cancellation_probe(analysis["id"]))
+        except AnalysisCancelled:
+            update_analysis_status(analysis["id"], "cancelled")
         except KeyboardInterrupt:
             update_analysis_status(analysis["id"], "failed", "Analiz kesintiye uğradı. Lütfen yeniden başlatın.")
             raise

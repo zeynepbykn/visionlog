@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useActiveAnalysis } from './composables/useActiveAnalysis.js'
 import { useAnalysis } from './composables/useAnalysis.js'
 import { getCurrentUser, logout } from './services/authApi.js'
 import LandingPage from './components/LandingPage.vue'
@@ -39,10 +40,13 @@ const accountHome = computed(() => hasHistory.value && !canEdit.value ? '#gecmis
 
 const selectedEvent = ref(null)
 const {
+  activeAnalysis, activeError, stopError, stopNotice, stopping, refreshActive, stopActiveAnalysis,
+} = useActiveAnalysis(canEdit)
+const {
   uploadedVideoId, savedZoneId, analysisId, analysisStatus, analysisError,
   starting, isActive, canStart, eventsRefreshToken, videoZoneSetup, playbackTimeS,
   resetForNewVideo, startSelectedAnalysis,
-} = useAnalysis(canEdit, () => { selectedEvent.value = null })
+} = useAnalysis(canEdit, () => { selectedEvent.value = null }, activeAnalysis, refreshActive)
 
 const stage = computed(() => {
   if (analysisId.value && analysisStatus.value === 'completed') return 3
@@ -55,7 +59,7 @@ const statusLabels = {
   running: 'Çalışıyor',
   completed: 'Tamamlandı',
   failed: 'Başarısız',
-  cancelled: 'İptal edildi',
+  cancelled: 'Durduruldu',
 }
 
 onMounted(async () => {
@@ -116,6 +120,29 @@ async function signOut() {
     <main v-if="currentUser && (canEdit || currentUser.role === 'platform_admin')" v-show="inWorkspace" class="wrap workspace">
       <h1>{{ currentUser.role === 'platform_admin' ? 'Platform yönetimi' : canEdit ? 'Video analizi' : 'Olay inceleme' }}</h1>
       <p v-if="logoutError" role="alert">{{ logoutError }}</p>
+      <div v-if="canEdit && (activeAnalysis || activeError || stopError || stopNotice)"
+        class="active-job" role="region" aria-labelledby="active-job-title">
+        <div class="active-job-heading">
+          <div>
+            <h2 id="active-job-title">Aktif analiz</h2>
+            <template v-if="activeAnalysis">
+              <p class="active-job-video">{{ activeAnalysis.video_name }}</p>
+              <p role="status">
+                Analiz #{{ activeAnalysis.id }} ·
+                {{ activeAnalysis.cancel_requested_at ? 'Durduruluyor…' : statusLabels[activeAnalysis.status] }}
+              </p>
+            </template>
+          </div>
+          <button v-if="activeAnalysis" type="button" class="btn outline"
+            :disabled="stopping || !!activeAnalysis.cancel_requested_at" @click="stopActiveAnalysis">
+            {{ stopping || activeAnalysis.cancel_requested_at ? 'Durduruluyor…' : 'Analizi durdur' }}
+          </button>
+        </div>
+        <p v-if="activeError" role="status">{{ activeError }}</p>
+        <p v-if="stopError" role="alert">{{ stopError }}</p>
+        <p v-if="stopNotice" role="status">{{ stopNotice }}</p>
+        <a v-if="stopNotice && !activeAnalysis" href="#gecmis">Analiz geçmişini aç →</a>
+      </div>
       <ol v-if="canEdit" class="progress">
         <li v-for="(label, index) in ['Video yükle', 'Bölge çiz', 'Analiz et', 'Olayları incele']"
           :key="label" :aria-current="index === stage ? 'step' : undefined">{{ label }}</li>
@@ -155,10 +182,12 @@ async function signOut() {
         :analysis-id="analysisId"
         :selected-event-id="selectedEvent?.id"
         :refresh-token="eventsRefreshToken"
-        :visible-until-s="playbackTimeS"
+        :visible-until-s="analysisStatus === 'cancelled' ? Infinity : playbackTimeS"
+        :archive-status="analysisStatus === 'cancelled' ? analysisStatus : null"
         @select-event="selectedEvent = $event"
       />
-      <EventEvidencePanel v-if="selectedEvent" :event="selectedEvent" :can-review="canReview" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
+      <EventEvidencePanel v-if="selectedEvent" :event="selectedEvent" :can-review="canReview"
+        :archive-status="analysisStatus === 'cancelled' ? analysisStatus : null" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
     </main>
   </template>
 </template>

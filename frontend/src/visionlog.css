@@ -156,6 +156,18 @@ button:disabled { cursor: not-allowed; color: #63768d; background: #edf2f8; }
 .workspace .tools button,.workspace .preview button { margin:0; }
 .workspace input,.workspace select { max-width:100%; }
 .workspace .preview { max-width:960px; margin:30px auto; }
+.active-job {
+  margin-top: 24px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  padding: 16px 20px;
+  background: var(--tint);
+}
+.active-job-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.active-job p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.active-job .active-job-video { color: var(--navy); font-weight: 700; }
+.active-job a { color: var(--accent-dark); font-weight: 700; }
 .workspace .analysis-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
 .workspace .analysis-status p { margin: 0; }
 .workspace .analysis-status + p { margin-bottom: 0; }

@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS analyses (
     zone_id INTEGER REFERENCES zones(id) ON DELETE SET NULL,
     status TEXT NOT NULL DEFAULT 'queued'   -- queued, running, completed, failed, cancelled
         CHECK (status IN ('queued', 'running', 'completed', 'failed', 'cancelled')),
+    cancel_requested_at TIMESTAMPTZ,
     error_message TEXT,                     -- Analiz hata verirse sebebi buraya yazılır
     started_at TIMESTAMPTZ,
     finished_at TIMESTAMPTZ,

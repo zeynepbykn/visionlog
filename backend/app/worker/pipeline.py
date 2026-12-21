@@ -7,6 +7,10 @@ from app.rules.event_engine import EventEngine
 from app.rules.geometry import build_zone_frame_result, prepare_polygon
 
 
+class AnalysisCancelled(Exception):
+    """Worker kareler arasında durdurma isteğini gördü."""
+
+
 def process_video_zones(
     tracker: Any,
     *,
@@ -17,6 +21,7 @@ def process_video_zones(
     zones: Iterable[Mapping[str, Any]],
     on_event: Callable[[dict[str, Any], Any], None],
     on_frame: Callable[[dict[str, Any]], None] | None = None,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> None:
     """Her kareyi bütün bölgelerde değerlendirip değişen olayları iletir.
 
@@ -40,6 +45,8 @@ def process_video_zones(
 
     def process_frame(frame_data: dict[str, Any], raw_frame: Any) -> None:
         nonlocal last_timestamp_s, last_frame
+        if should_cancel is not None and should_cancel():
+            raise AnalysisCancelled
         last_timestamp_s = frame_data["timestamp_s"]
         last_frame = raw_frame
         visual_detections = [

@@ -21,10 +21,15 @@ class AnalysisResponse(BaseModel):
     video_id: int
     zone_id: int | None = None
     status: AnalysisStatus          # queued, running, completed, failed, cancelled
+    cancel_requested_at: datetime | None = None
     error_message: str | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
     created_at: datetime
+
+
+class ActiveAnalysisResponse(AnalysisResponse):
+    video_name: str
 
 
 class AnalysisHistoryItem(BaseModel):

@@ -3,7 +3,7 @@ import { ConnectionError } from '../services/apiRequest.js'
 import { getAnalysis, startAnalysis } from '../services/api.js'
 import { fetchAnalysisFrames } from '../services/eventsApi.js'
 
-export function useAnalysis(canEdit, clearSelection) {
+export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActive) {
   const uploadedVideoId = ref(null)
   const savedZoneId = ref(null)
   const analysisId = ref(null)
@@ -20,7 +20,7 @@ export function useAnalysis(canEdit, clearSelection) {
 
   const isActive = computed(() => ['queued', 'running'].includes(analysisStatus.value))
   const canStart = computed(() => canEdit.value && uploadedVideoId.value !== null
-    && savedZoneId.value !== null && !starting.value && !isActive.value)
+    && savedZoneId.value !== null && !starting.value && !isActive.value && !activeAnalysis.value)
 
   function stopPolling() {
     retryAt = 0
@@ -98,6 +98,7 @@ export function useAnalysis(canEdit, clearSelection) {
       analysisError.value = error.message
     } finally {
       starting.value = false
+      void refreshActive()
     }
   }
 

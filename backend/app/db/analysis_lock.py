@@ -16,7 +16,10 @@ def recover_interrupted(conn, analysis_id: int | None = None) -> None:
             cur.execute("SELECT pg_try_advisory_xact_lock(%s, %s)", (LOCK_NAMESPACE, job_id))
             if cur.fetchone()[0]:
                 cur.execute(
-                    """UPDATE analyses SET status = 'failed', finished_at = NOW(), error_message = %s
+                    """UPDATE analyses
+                       SET status = CASE WHEN cancel_requested_at IS NULL THEN 'failed' ELSE 'cancelled' END,
+                           finished_at = NOW(),
+                           error_message = CASE WHEN cancel_requested_at IS NULL THEN %s ELSE NULL END
                        WHERE id = %s AND status = 'running'""",
                     ("Analiz kesintiye uğradı. Lütfen yeniden başlatın.", job_id),
                 )

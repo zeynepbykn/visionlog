@@ -41,11 +41,11 @@ def test_worker_marks_success_and_failure(monkeypatch):
     statuses = []
     monkeypatch.setattr(runner, "claim_queued_analysis", lambda: nullcontext({"id": 12, "video_id": 5, "zone_id": 7}))
     monkeypatch.setattr(runner, "update_analysis_status", lambda *args: statuses.append(args))
-    monkeypatch.setattr(runner, "run_analysis", lambda analysis: None)
+    monkeypatch.setattr(runner, "run_analysis", lambda analysis, **kwargs: None)
     assert runner.run_once() is True
     assert statuses == [(12, "completed")]
 
-    def fail(analysis):
+    def fail(analysis, **kwargs):
         raise ValueError("örnek hata")
 
     monkeypatch.setattr(runner, "run_analysis", fail)
@@ -53,7 +53,7 @@ def test_worker_marks_success_and_failure(monkeypatch):
     assert statuses[-1][0:2] == (12, "failed")
     assert "örnek hata" not in statuses[-1][2]
 
-    def interrupt(analysis):
+    def interrupt(analysis, **kwargs):
         raise KeyboardInterrupt
 
     monkeypatch.setattr(runner, "run_analysis", interrupt)
