@@ -88,6 +88,7 @@ async function signOut() {
         <a href="#anasayfa"><img src="/visionlog.svg" width="152" alt="VisionLog" /></a>
         <a href="#ozellikler">Özellikler</a>
         <a href="#isleyis">Nasıl çalışır?</a>
+        <a href="#araclar">Araçlar</a>
         <a href="#sorular">Sık sorulanlar</a>
         <div class="account">
           <template v-if="currentUser && inWorkspace">

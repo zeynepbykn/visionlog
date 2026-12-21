@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import ZonePreview from './ZonePreview.vue'
 
 const props = defineProps({ loggedIn: Boolean })
@@ -11,6 +11,22 @@ const steps = [
   ['Kişi takibi', 'Giriş anını yakalayın', 'VisionLog, aynı kişiyi art arda karelerde izler. Bölge içinde kalmaya devam eden kişi için tek olay açar.'],
   ['Olay inceleme', 'Kanıt karesini inceleyin', 'Olayın zamanını ve görüntüsünü kontrol edin. İnceleyici hesabıyla kararı ve notunuzu kaydedin.'],
 ]
+const workflow = [
+  { title: 'Kişileri takip edin', text: 'YOLOv8 kişileri bulur. ByteTrack aynı kişiyi kareler boyunca bir takip numarasıyla izler.', scene: 2 },
+  { title: 'Bölge sınırını kontrol edin', text: 'Kişi kutusunun alt kenarının orta noktası, zemindeki yaklaşık konumu gösterir.', scene: 1 },
+  { title: 'Giriş anını kaydedin', text: 'Kişi art arda üç karede içerideyse VisionLog bir olay açar. İnceleyici kanıt karesini ve video zamanını kontrol eder.', scene: 3 },
+]
+const workflowIndex = ref(0)
+let observer
+
+function selectWorkflow(index) {
+  workflowIndex.value = index
+}
+
+function showExample(index) {
+  active.value = index
+}
+
 const questions = [
   ['Canlı kamera bağlayabilir miyim?', 'Bu sürüm kayıtlı MP4 videolarıyla çalışır. Her kayıt en fazla 500 MiB olabilir.'],
   ['Sistem bölgeye girişi nasıl belirliyor?', 'Kişiyi çevreleyen kutunun alt kenarının orta noktası izlenir. Bu nokta art arda üç kare boyunca içeride kaldığında olay oluşturulur.'],
@@ -19,9 +35,17 @@ const questions = [
 ]
 onMounted(async () => {
   await nextTick()
+  if ('IntersectionObserver' in window) {
+    observer = new IntersectionObserver(entries => {
+      const visible = entries.find(entry => entry.isIntersecting)
+      if (visible) selectWorkflow(Number(visible.target.dataset.workflowIndex))
+    }, { rootMargin: '-34% 0px -42% 0px' })
+    document.querySelectorAll('[data-workflow-index]').forEach(item => observer.observe(item))
+  }
   const id = window.location.hash.slice(1)
-  if (['ozellikler', 'isleyis', 'sorular'].includes(id)) document.getElementById(id)?.scrollIntoView()
+  if (['ozellikler', 'isleyis', 'araclar', 'sorular'].includes(id)) document.getElementById(id)?.scrollIntoView()
 })
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
@@ -54,15 +78,52 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section id="isleyis" class="workflow">
+    <section id="isleyis" class="workflow" aria-labelledby="workflow-title">
       <div class="wrap">
-        <h2>Bir giriş <em>nasıl kayda geçer?</em></h2>
-        <div class="steps">
-          <div><b>01</b><h3>Kişi tespiti</h3><p>YOLOv8, görüntüdeki kişilerin etrafına birer kutu çizer.</p></div>
-          <div><b>02</b><h3>Takip numarası</h3><p>ByteTrack aynı kişiyi kareler arasında eşleştirir. Takip numarası kişinin kimliğini belirtmez.</p></div>
-          <div><b>03</b><h3>Sınır kontrolü</h3><p>Kutunun alt kenarının orta noktası, kişinin zemindeki konumunu yaklaşık olarak gösterir.</p></div>
-          <div><b>04</b><h3>Kanıt karesi</h3><p>Kişi art arda üç karede içerideyse görüntü ve video zamanı olayla birlikte kaydedilir.</p></div>
+        <h2 id="workflow-title">Bir giriş <em>nasıl kayda geçer?</em></h2>
+        <div class="workflow-grid">
+          <div class="workflow-scenes" aria-hidden="true">
+            <ZonePreview :step="workflow[workflowIndex].scene" />
+            <p>{{ workflow[workflowIndex].title }}</p>
+          </div>
+          <ol class="workflow-steps">
+            <li v-for="(item, index) in workflow" :key="item.title"
+              :data-workflow-index="index" :class="{ 'is-current': index === workflowIndex }">
+              <h3>
+                <button type="button" :aria-pressed="index === workflowIndex" @click="selectWorkflow(index)">
+                  {{ item.title }}
+                </button>
+                <span class="workflow-mobile-title">{{ item.title }}</span>
+              </h3>
+              <p>{{ item.text }}</p>
+              <div class="workflow-mobile-scene">
+                <ZonePreview :step="item.scene" compact />
+              </div>
+            </li>
+          </ol>
         </div>
+      </div>
+    </section>
+
+    <section id="araclar" class="wrap feature-section" aria-labelledby="features-title">
+      <h2 id="features-title">Bölge çizimi ve kanıt inceleme</h2>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <ZonePreview :step="1" compact />
+          <div class="feature-copy">
+            <h3>Sınırı görüntü üzerinde çizin</h3>
+            <p>Dikdörtgen veya çokgen çizerek yalnızca izlemek istediğiniz alanı seçin.</p>
+            <a href="#ozellikler" @click="showExample(1)">Bölge çizimi örneği <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+        <article class="feature-card">
+          <ZonePreview :step="3" compact />
+          <div class="feature-copy">
+            <h3>Kanıt karesini inceleyin</h3>
+            <p>İlgili kareyi açın, giriş zamanını kontrol edin ve değerlendirme ekleyin.</p>
+            <a href="#ozellikler" @click="showExample(3)">Olay inceleme örneği <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
       </div>
     </section>
     <section id="sorular" class="faq wrap">
@@ -72,9 +133,23 @@ onMounted(async () => {
       </details>
     </section>
   </main>
-  <footer class="site-footer"><div class="wrap">
-    <a href="#anasayfa"><img src="/visionlog.svg" alt="VisionLog" width="140"></a>
-    <a href="#ozellikler">Özellikler</a><a href="#sorular">Sık sorulanlar</a>
-    <a :href="destination">{{ loggedIn ? 'Panele git' : 'Giriş yap' }} →</a>
-  </div></footer>
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a href="#anasayfa"><img src="/visionlog.svg" alt="VisionLog" width="140"></a>
+        <p>Kamera kayıtlarından bölge ihlali tespiti ve kanıt inceleme.</p>
+      </div>
+      <nav aria-label="Ürün bağlantıları">
+        <h2>Ürün</h2>
+        <a href="#ozellikler">Etkileşimli örnek</a>
+        <a href="#araclar">Bölge ve olay araçları</a>
+        <a :href="destination">{{ loggedIn ? 'Panele git' : 'Giriş yap' }}</a>
+      </nav>
+      <nav aria-label="Proje ve kaynak bağlantıları">
+        <h2>Proje ve kaynaklar</h2>
+        <a href="#isleyis">Nasıl çalışır?</a>
+        <a href="#sorular">Sık sorulan sorular</a>
+      </nav>
+    </div>
+  </footer>
 </template>
