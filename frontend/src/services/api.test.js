@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { ConnectionError } from './apiRequest.js'
 import assert from 'node:assert/strict'
 import { createZone, getAnalysis, startAnalysis, uploadVideo } from './api.js'
 import { fetchAnalysisEvents, fetchAnalysisFrames, saveEventReview } from './eventsApi.js'
@@ -124,9 +125,9 @@ test('değerlendirme isteği 409 aldığında analiz uyarısı gösterilmez', as
 
 test('bağlantı hatası ve zaman aşımı ayrı gösterilir', async t => {
   const mock = t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch') })
-  await assert.rejects(getAnalysis(1), /bağlantı kurulamadı/)
+  await assert.rejects(getAnalysis(1), { constructor: ConnectionError, message: /bağlantı kurulamadı/ })
   mock.mock.mockImplementation(async () => { throw new DOMException('', 'TimeoutError') })
-  await assert.rejects(fetchAnalysisEvents(1), /zamanında yanıt vermedi/)
+  await assert.rejects(fetchAnalysisEvents(1), { constructor: ConnectionError, message: /zamanında yanıt vermedi/ })
 })
 
 test('bozuk yanıt başarılı işlem sayılmaz', async t => {

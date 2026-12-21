@@ -23,5 +23,5 @@ export function startAnalysis(videoId, zoneId) {
 }
 
 export function getAnalysis(analysisId) {
-  return apiRequest(`/api/analyses/${encodeURIComponent(analysisId)}`)
+  return apiRequest(`/api/analyses/${encodeURIComponent(analysisId)}`, { signal: AbortSignal.timeout(10000) })
 }

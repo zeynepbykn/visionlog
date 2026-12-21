@@ -1,3 +1,5 @@
+export class ConnectionError extends Error {}
+
 export async function apiRequest(url, { json, messages, ...options } = {}) {
   if (json !== undefined) {
     options.headers = { ...options.headers, 'Content-Type': 'application/json' }
@@ -11,8 +13,8 @@ export async function apiRequest(url, { json, messages, ...options } = {}) {
     if (response.status === 204) return null
     data = await response.json()
   } catch (error) {
-    if (error.name === 'TimeoutError') throw new Error('Sunucu zamanında yanıt vermedi.')
-    if (error instanceof TypeError) throw new Error('Sunucuyla bağlantı kurulamadı.')
+    if (error.name === 'TimeoutError') throw new ConnectionError('Sunucu zamanında yanıt vermedi.')
+    if (error instanceof TypeError) throw new ConnectionError('Sunucuyla bağlantı kurulamadı.')
     if (!(error instanceof SyntaxError)) throw error
     if (response?.ok) throw new Error('Sunucudan geçersiz yanıt alındı.')
     // Hata yanıtı JSON değilse HTTP durumuna göre mesaj gösterilir.

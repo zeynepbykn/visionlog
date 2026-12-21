@@ -23,7 +23,7 @@ export function fetchVideoZones(videoId) {
 export function fetchAnalysisFrames(analysisId, afterFrameIndex = null) {
   const path = `/api/analyses/${encodeURIComponent(analysisId)}/frames`
   const url = afterFrameIndex === null ? path : `${path}?after_frame_index=${encodeURIComponent(afterFrameIndex)}`
-  return apiRequest(url)
+  return apiRequest(url, { signal: AbortSignal.timeout(10000) })
 }
 
 export function saveEventReview(eventId, decision, note) {

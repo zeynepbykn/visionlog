@@ -1,5 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ConnectionError } from './services/apiRequest.js'
 import { getCurrentUser, logout } from './services/authApi.js'
 import LoginScreen from './components/LoginScreen.vue'
 import { getAnalysis, startAnalysis } from './services/api.js'
@@ -40,6 +41,7 @@ const playbackTimeS = ref(0)
 let lastFrameIndex = -1
 let pollTimer = null
 let polling = false
+let retryAt = 0
 
 const statusLabels = {
   queued: 'Sırada',
@@ -50,6 +52,7 @@ const statusLabels = {
 }
 
 function stopPolling() {
+  retryAt = 0
   if (pollTimer !== null) clearInterval(pollTimer)
   pollTimer = null
 }
@@ -76,16 +79,16 @@ function zoneSaved(zone) {
 }
 
 async function refreshAnalysis() {
-  if (analysisId.value === null || polling) return
+  if (analysisId.value === null || polling || Date.now() < retryAt) return
   const currentAnalysisId = analysisId.value
   polling = true
   try {
     const analysis = await getAnalysis(currentAnalysisId)
     if (analysisId.value !== currentAnalysisId) return
-    analysisStatus.value = analysis.status
-    analysisError.value = analysis.error_message || ''
     const frames = await fetchAnalysisFrames(currentAnalysisId, lastFrameIndex)
     if (analysisId.value !== currentAnalysisId) return
+    analysisStatus.value = analysis.status
+    analysisError.value = analysis.error_message || ''
     if (frames.length) {
       lastFrameIndex = frames.at(-1).frame_index
       videoZoneSetup.value?.appendAnalysisFrames(frames)
@@ -98,6 +101,11 @@ async function refreshAnalysis() {
     }
   } catch (error) {
     if (analysisId.value !== currentAnalysisId) return
+    if (error instanceof ConnectionError || [502, 503, 504].includes(error.status)) {
+      retryAt = Date.now() + 3000
+      analysisError.value = 'Analiz bilgileri alınamadı. Bağlantı yeniden deneniyor…'
+      return
+    }
     stopPolling()
     analysisError.value = error.message
     videoZoneSetup.value?.finishProgressivePlayback('failed')
