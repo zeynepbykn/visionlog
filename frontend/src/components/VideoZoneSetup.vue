@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useProgressivePlayback } from '../composables/useProgressivePlayback.js'
 import { createZone, uploadVideo } from '../services/api.js'
 import { polygonValidationError } from '../utils/polygon.js'
@@ -30,6 +30,22 @@ const {
   videoElement, drawing, message,
   onTime: time => emit('playback-time', time),
 })
+
+const saveHint = computed(() => {
+  if (saving.value || uploading.value) return ''
+  if (savedZoneId.value !== null) return 'Bölge kaydedildi. Analizi başlatabilirsiniz.'
+  if (points.value.length < 3) {
+    return shape.value === 'rectangle'
+      ? 'Dikdörtgenin karşılıklı iki köşesini seçin.'
+      : 'Çokgen için en az üç farklı köşe seçin.'
+  }
+  if (!zoneName.value.trim()) return 'Bölgeye bir ad verin.'
+  if (uploadedVideoId.value === null) return 'Bölgeyi kaydederken video da yüklenecek.'
+  return ''
+})
+
+const canSaveZone = computed(() => videoReady.value && points.value.length >= 3
+  && !!zoneName.value.trim() && savedZoneId.value === null && !saving.value && !uploading.value)
 
 function updatePoints(nextPoints) {
   points.value = nextPoints
@@ -84,6 +100,7 @@ async function uploadSelectedVideo() {
     if (!Number.isInteger(video?.id)) throw new Error('Sunucu video kimliği döndürmedi.')
     uploadedVideoId.value = video.id
     message.value = 'Video yüklendi. Bölgeyi kaydedebilirsiniz.'
+    return video.id
   } catch (error) {
     message.value = `Video yüklenemedi: ${error.message}`
   } finally {
@@ -92,12 +109,8 @@ async function uploadSelectedVideo() {
 }
 
 async function saveZone() {
+  if (!canSaveZone.value) return
   const name = zoneName.value.trim()
-  if (uploadedVideoId.value === null || savedZoneId.value !== null || saving.value) return
-  if (!name) {
-    message.value = 'Bölgeye bir ad verin.'
-    return
-  }
   const polygonError = polygonValidationError(points.value)
   if (polygonError) {
     message.value = polygonError
@@ -105,9 +118,12 @@ async function saveZone() {
   }
 
   saving.value = true
-  message.value = 'Bölge sunucuya kaydediliyor.'
   try {
-    const zone = await createZone(uploadedVideoId.value, name, points.value)
+    const videoId = uploadedVideoId.value ?? await uploadSelectedVideo()
+    if (videoId == null) return
+
+    message.value = 'Bölge sunucuya kaydediliyor.'
+    const zone = await createZone(videoId, name, points.value)
     if (!Number.isInteger(zone?.id)) throw new Error('Sunucu bölge kimliği döndürmedi.')
     savedZoneId.value = zone.id
     message.value = 'Bölge kaydedildi. Analizi başlatabilirsiniz.'
@@ -290,10 +306,11 @@ onBeforeUnmount(() => {
       <button type="button" :disabled="points.length === 0 || saving" @click="clearPoints">
         Bölgeyi temizle
       </button>
-      <button type="button" :disabled="uploadedVideoId === null || savedZoneId !== null || points.length < 3 || saving || uploading" @click="saveZone">
+      <button type="button" :disabled="!canSaveZone" :aria-describedby="saveHint && saveHint !== message ? 'zone-save-hint' : undefined" @click="saveZone">
         {{ saving ? 'Kaydediliyor…' : 'Bölgeyi kaydet' }}
       </button>
     </div>
+    <p v-if="videoUrl && saveHint && saveHint !== message" id="zone-save-hint">{{ saveHint }}</p>
     <p v-if="message" role="status">{{ message }}</p>
 
   </section>
