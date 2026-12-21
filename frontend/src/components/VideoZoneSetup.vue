@@ -1,17 +1,18 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
+import { useProgressivePlayback } from '../composables/useProgressivePlayback.js'
 import { createZone, uploadVideo } from '../services/api.js'
 import { polygonValidationError } from '../utils/polygon.js'
 
-const emit = defineEmits(['video-selected', 'video-uploaded', 'zone-updated', 'zone-saved', 'playback-time'])
+const emit = defineEmits(['video-selected', 'playback-time'])
 
 const videoUrl = ref('')
 const videoElement = ref(null)
 const videoName = ref('')
 const videoReady = ref(false)
 const selectedFile = ref(null)
-const uploadedVideoId = ref(null)
-const savedZoneId = ref(null)
+const uploadedVideoId = defineModel('videoId', { required: true })
+const savedZoneId = defineModel('zoneId', { required: true })
 const uploading = ref(false)
 const saving = ref(false)
 const zoneName = ref('')
@@ -19,14 +20,16 @@ const points = ref([])
 const shape = ref('rectangle')
 const rectangleStart = ref(null)
 const drawing = ref(true)
-const analysisFrames = ref([])
-const activeDetections = ref([])
-const waitingForAnalysis = ref(false)
-let progressive = false
-let analysisFinished = false
-let userPaused = false
-let programmaticPauses = 0
 const message = ref('Önizleme için bir MP4 dosyası seçin.')
+
+const {
+  analysisFrames, activeDetections, resetPlayback, onPlaybackProgress,
+  onVideoPause, onVideoPlay, startProgressivePlayback, appendAnalysisFrames,
+  finishProgressivePlayback,
+} = useProgressivePlayback({
+  videoElement, drawing, message,
+  onTime: time => emit('playback-time', time),
+})
 
 function updatePoints(nextPoints) {
   points.value = nextPoints
@@ -36,7 +39,6 @@ function updatePoints(nextPoints) {
 function markZoneChanged() {
   if (savedZoneId.value !== null) message.value = 'Analiz için bölgeyi yeniden kaydedin.'
   savedZoneId.value = null
-  emit('zone-updated', points.value)
 }
 
 function selectVideo(event) {
@@ -65,13 +67,7 @@ function selectVideo(event) {
   zoneName.value = ''
   rectangleStart.value = null
   drawing.value = true
-  analysisFrames.value = []
-  activeDetections.value = []
-  progressive = false
-  analysisFinished = false
-  waitingForAnalysis.value = false
-  userPaused = false
-  programmaticPauses = 0
+  resetPlayback()
   updatePoints([])
   message.value = 'Video açılınca bölgenin karşılıklı iki köşesine tıklayın.'
   emit('video-selected', file)
@@ -87,7 +83,6 @@ async function uploadSelectedVideo() {
     const video = await uploadVideo(selectedFile.value)
     if (!Number.isInteger(video?.id)) throw new Error('Sunucu video kimliği döndürmedi.')
     uploadedVideoId.value = video.id
-    emit('video-uploaded', video)
     message.value = `Video sunucuya yüklendi (kimlik: ${video.id}). Bölgeyi kaydedebilirsiniz.`
   } catch (error) {
     message.value = `Video yüklenemedi: ${error.message}`
@@ -115,7 +110,6 @@ async function saveZone() {
     const zone = await createZone(uploadedVideoId.value, name, points.value)
     if (!Number.isInteger(zone?.id)) throw new Error('Sunucu bölge kimliği döndürmedi.')
     savedZoneId.value = zone.id
-    emit('zone-saved', zone)
     message.value = `Bölge kaydedildi (kimlik: ${zone.id}).`
   } catch (error) {
     message.value = `Bölge kaydedilemedi: ${error.message}`
@@ -177,125 +171,6 @@ function clearPoints() {
 function changeShape(event) {
   shape.value = event.target.value
   clearPoints()
-}
-
-function startProgressivePlayback() {
-  drawing.value = false
-  analysisFrames.value = []
-  activeDetections.value = []
-  progressive = true
-  analysisFinished = false
-  userPaused = false
-  waitingForAnalysis.value = true
-  if (videoElement.value) {
-    pauseVideo()
-    videoElement.value.currentTime = 0
-  }
-  emit('playback-time', 0)
-  message.value = 'Analiz başladı. Video ilk işlenen kareleri bekliyor.'
-}
-
-function updateActiveDetections() {
-  const frames = analysisFrames.value
-  if (!videoElement.value || frames.length === 0) {
-    activeDetections.value = []
-    return
-  }
-  const time = videoElement.value.currentTime
-  let low = 0
-  let high = frames.length
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2)
-    if (frames[middle].timestamp_s < time) low = middle + 1
-    else high = middle
-  }
-  const previous = frames[Math.max(0, low - 1)]
-  const next = frames[Math.min(low, frames.length - 1)]
-  const closest = Math.abs(previous.timestamp_s - time) <= Math.abs(next.timestamp_s - time) ? previous : next
-  activeDetections.value = Math.abs(closest.timestamp_s - time) <= 0.15 ? closest.detections : []
-}
-
-function latestFrameTime() {
-  return analysisFrames.value.at(-1)?.timestamp_s ?? -1
-}
-
-function pauseVideo() {
-  const video = videoElement.value
-  if (video && !video.paused) {
-    programmaticPauses += 1
-    video.pause()
-  }
-}
-
-function pauseAtProcessedFrame() {
-  const video = videoElement.value
-  if (!video || !progressive || analysisFinished) return
-  if (analysisFrames.value.length === 0) {
-    waitingForAnalysis.value = true
-    pauseVideo()
-    if (video.currentTime > 0) video.currentTime = 0
-    return
-  }
-  const limit = latestFrameTime()
-  if (video.currentTime >= limit) {
-    waitingForAnalysis.value = true
-    pauseVideo()
-    if (video.currentTime > limit + 0.05) video.currentTime = limit
-    message.value = 'Video analiz edilen son karede bekliyor; yeni kareler gelince devam edecek.'
-  }
-}
-
-function onPlaybackProgress() {
-  updateActiveDetections()
-  emit('playback-time', videoElement.value?.currentTime ?? 0)
-  pauseAtProcessedFrame()
-}
-
-function onVideoPause() {
-  if (programmaticPauses > 0) {
-    programmaticPauses -= 1
-  } else if (progressive) {
-    userPaused = true
-  }
-}
-
-function onVideoPlay() {
-  if (!progressive) return
-  userPaused = false
-  waitingForAnalysis.value = false
-  pauseAtProcessedFrame()
-}
-
-async function resumeWhenReady() {
-  const video = videoElement.value
-  if (!video || !progressive || !waitingForAnalysis.value || userPaused) return
-  if (!analysisFinished && latestFrameTime() <= video.currentTime + 0.1) return
-  waitingForAnalysis.value = false
-  try {
-    await video.play()
-    message.value = analysisFinished
-      ? 'Analiz tamamlandı. Video kalan kareleri oynatıyor.'
-      : 'Video işlenen karelere göre oynuyor; kırmızı kutu çizilen bölgedeki kişiyi gösterir.'
-  } catch {
-    message.value = 'Video otomatik oynatılamadı. Oynatma düğmesine basın.'
-  }
-}
-
-function appendAnalysisFrames(frames) {
-  if (!progressive || !Array.isArray(frames) || frames.length === 0) return
-  analysisFrames.value.push(...frames)
-  updateActiveDetections()
-  void resumeWhenReady()
-}
-
-function finishProgressivePlayback(status) {
-  analysisFinished = true
-  if (status === 'completed') void resumeWhenReady()
-  else {
-    waitingForAnalysis.value = false
-    pauseVideo()
-    message.value = 'Analiz tamamlanamadı; video durduruldu.'
-  }
 }
 
 defineExpose({ startProgressivePlayback, appendAnalysisFrames, finishProgressivePlayback })

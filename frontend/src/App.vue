@@ -1,13 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ConnectionError } from './services/apiRequest.js'
+import { computed, onMounted, ref } from 'vue'
+import { useAnalysis } from './composables/useAnalysis.js'
 import { getCurrentUser, logout } from './services/authApi.js'
 import LoginScreen from './components/LoginScreen.vue'
-import { getAnalysis, startAnalysis } from './services/api.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
 import EventEvidencePanel from './components/EventEvidencePanel.vue'
-import { fetchAnalysisFrames } from './services/eventsApi.js'
 
 const currentUser = ref(null)
 const checkingSession = ref(true)
@@ -15,6 +13,21 @@ const logoutError = ref('')
 const canEdit = computed(() => ['platform_admin', 'business_admin'].includes(currentUser.value?.role))
 const canReview = computed(() => currentUser.value?.role === 'event_reviewer')
 const requestedAnalysisId = ref(null)
+
+const selectedEvent = ref(null)
+const {
+  uploadedVideoId, savedZoneId, analysisId, analysisStatus, analysisError,
+  starting, isActive, canStart, eventsRefreshToken, videoZoneSetup, playbackTimeS,
+  resetForNewVideo, startSelectedAnalysis,
+} = useAnalysis(canEdit, () => { selectedEvent.value = null })
+
+const statusLabels = {
+  queued: 'Sırada',
+  running: 'Çalışıyor',
+  completed: 'Tamamlandı',
+  failed: 'Başarısız',
+  cancelled: 'İptal edildi',
+}
 
 function showEvents() {
   const id = requestedAnalysisId.value
@@ -42,118 +55,6 @@ async function signOut() {
     currentUser.value = null
   } catch (error) { logoutError.value = error.message }
 }
-const uploadedVideoId = ref(null)
-const savedZoneId = ref(null)
-const analysisId = ref(null)
-const analysisStatus = ref('')
-const analysisError = ref('')
-const starting = ref(false)
-const selectedEvent = ref(null)
-const eventsRefreshToken = ref(0)
-const videoZoneSetup = ref(null)
-const playbackTimeS = ref(0)
-let lastFrameIndex = -1
-let pollTimer = null
-let polling = false
-let retryAt = 0
-
-const statusLabels = {
-  queued: 'Sırada',
-  running: 'Çalışıyor',
-  completed: 'Tamamlandı',
-  failed: 'Başarısız',
-  cancelled: 'İptal edildi',
-}
-
-function stopPolling() {
-  retryAt = 0
-  if (pollTimer !== null) clearInterval(pollTimer)
-  pollTimer = null
-}
-
-function resetForNewVideo() {
-  stopPolling()
-  uploadedVideoId.value = null
-  savedZoneId.value = null
-  analysisId.value = null
-  analysisStatus.value = ''
-  analysisError.value = ''
-  selectedEvent.value = null
-  playbackTimeS.value = 0
-  lastFrameIndex = -1
-}
-
-function videoUploaded(video) {
-  uploadedVideoId.value = video.id
-  savedZoneId.value = null
-}
-
-function zoneSaved(zone) {
-  savedZoneId.value = zone.id
-}
-
-async function refreshAnalysis() {
-  if (analysisId.value === null || polling || Date.now() < retryAt) return
-  const currentAnalysisId = analysisId.value
-  polling = true
-  try {
-    const analysis = await getAnalysis(currentAnalysisId)
-    if (analysisId.value !== currentAnalysisId) return
-    const frames = await fetchAnalysisFrames(currentAnalysisId, lastFrameIndex)
-    if (analysisId.value !== currentAnalysisId) return
-    analysisStatus.value = analysis.status
-    analysisError.value = analysis.error_message || ''
-    if (frames.length) {
-      lastFrameIndex = frames.at(-1).frame_index
-      videoZoneSetup.value?.appendAnalysisFrames(frames)
-    }
-    // Olaylar sunucuda kayıtlı kalır; liste video zamanı gelince görünür.
-    eventsRefreshToken.value += 1
-    if (['completed', 'failed', 'cancelled'].includes(analysis.status)) {
-      stopPolling()
-      videoZoneSetup.value?.finishProgressivePlayback(analysis.status)
-    }
-  } catch (error) {
-    if (analysisId.value !== currentAnalysisId) return
-    if (error instanceof ConnectionError || [502, 503, 504].includes(error.status)) {
-      retryAt = Date.now() + 3000
-      analysisError.value = 'Analiz bilgileri alınamadı. Bağlantı yeniden deneniyor…'
-      return
-    }
-    stopPolling()
-    analysisError.value = error.message
-    videoZoneSetup.value?.finishProgressivePlayback('failed')
-  } finally {
-    polling = false
-  }
-}
-
-async function startSelectedAnalysis() {
-  if (!canEdit.value || uploadedVideoId.value === null || savedZoneId.value === null || starting.value) return
-  const currentVideoId = uploadedVideoId.value
-  starting.value = true
-  analysisError.value = ''
-  selectedEvent.value = null
-  try {
-    const analysis = await startAnalysis(currentVideoId, savedZoneId.value)
-    if (uploadedVideoId.value !== currentVideoId) return
-    analysisId.value = analysis.id
-    analysisStatus.value = analysis.status
-    playbackTimeS.value = 0
-    lastFrameIndex = -1
-    stopPolling()
-    videoZoneSetup.value?.startProgressivePlayback()
-    pollTimer = setInterval(refreshAnalysis, 1000)
-    await refreshAnalysis()
-  } catch (error) {
-    if (uploadedVideoId.value !== currentVideoId) return
-    analysisError.value = error.message
-  } finally {
-    starting.value = false
-  }
-}
-
-onBeforeUnmount(stopPolling)
 </script>
 
 <template>
@@ -168,9 +69,8 @@ onBeforeUnmount(stopPolling)
       v-if="canEdit"
       ref="videoZoneSetup"
       @video-selected="resetForNewVideo"
-      @video-uploaded="videoUploaded"
-      @zone-updated="savedZoneId = null"
-      @zone-saved="zoneSaved"
+      v-model:video-id="uploadedVideoId"
+      v-model:zone-id="savedZoneId"
       @playback-time="playbackTimeS = $event"
     />
 
@@ -178,7 +78,7 @@ onBeforeUnmount(stopPolling)
       <h2 id="analysis-title">Analiz</h2>
       <button
         type="button"
-        :disabled="uploadedVideoId === null || savedZoneId === null || starting || ['queued', 'running'].includes(analysisStatus)"
+        :disabled="!canStart"
         @click="startSelectedAnalysis"
       >
         {{ starting ? 'Başlatılıyor…' : 'Analizi başlat' }}
@@ -186,7 +86,7 @@ onBeforeUnmount(stopPolling)
       <p v-if="analysisId !== null" role="status">
         Analiz #{{ analysisId }}: {{ statusLabels[analysisStatus] || analysisStatus }}
       </p>
-      <p v-if="['queued', 'running'].includes(analysisStatus)">
+      <p v-if="isActive">
         Video, işlenen karelere göre ilerler; analiz geride kalırsa yeni kareler gelene kadar bekler.
         Olaylar ilgili video anına gelindiğinde listelenir.
       </p>
