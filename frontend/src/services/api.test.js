@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createZone, getAnalysis, startAnalysis, uploadVideo } from './api.js'
-import { fetchAnalysisFrames } from './eventsApi.js'
+import { fetchAnalysisEvents, fetchAnalysisFrames, saveEventReview } from './eventsApi.js'
+import { login, logout } from './authApi.js'
 
 test('video yükleme API sözleşmesindeki file alanını kullanır', async () => {
   const originalFetch = globalThis.fetch
@@ -10,6 +11,7 @@ test('video yükleme API sözleşmesindeki file alanını kullanır', async () =
     assert.equal(url, '/api/videos')
     assert.equal(options.method, 'POST')
     assert.equal(options.body.get('file').name, 'ornek.mp4')
+    assert.equal(options.headers, undefined)
     return new Response(JSON.stringify({ id: 5 }), { status: 201 })
   }
 
@@ -58,11 +60,11 @@ test('analiz başlatma ve durum sorgusu ortak API biçimini kullanır', async ()
   }
 })
 
-test('sırada kalan analiz yeni başlatmayı engellerse worker uyarısı verir', async () => {
+test('aktif analiz varsa kullanıcıya beklemesi söylenir', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => new Response(JSON.stringify({ detail: 'Aktif analiz var' }), { status: 409 })
   try {
-    await assert.rejects(startAnalysis(5), /Worker terminalinin açık/)
+    await assert.rejects(startAnalysis(5), { status: 409, message: /Önceki analiz/ })
   } finally {
     globalThis.fetch = originalFetch
   }
@@ -93,4 +95,41 @@ test('analiz sürerken yalnızca yeni kareler istenir', async () => {
   } finally {
     globalThis.fetch = originalFetch
   }
+})
+
+test('oturum kapatırken boş yanıt kabul edilir', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }))
+  assert.equal(await logout(), null)
+})
+
+test('giriş hatasında sunucunun açıklaması korunur', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ detail: 'Giriş başarısız' }, { status: 401 }))
+  await assert.rejects(login('a@example.org', 'test'), { status: 401, message: 'Giriş başarısız' })
+})
+
+test('olay listesinde JSON olmayan yetki hatası açıklanır', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('Forbidden', { status: 403 }))
+  await assert.rejects(fetchAnalysisEvents(1), { status: 403, message: /görüntüleme yetkiniz yok/ })
+})
+
+test('değerlendirme isteği 409 aldığında analiz uyarısı gösterilmez', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/events/3/review')
+    assert.equal(options.method, 'PUT')
+    assert.deepEqual(JSON.parse(options.body), { decision: 'confirmed', note: 'test' })
+    return Response.json({ detail: 'Kayıt değişti' }, { status: 409 })
+  })
+  await assert.rejects(saveEventReview(3, 'confirmed', 'test'), { message: 'Kayıt değişti' })
+})
+
+test('bağlantı hatası ve zaman aşımı ayrı gösterilir', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch') })
+  await assert.rejects(getAnalysis(1), /bağlantı kurulamadı/)
+  mock.mock.mockImplementation(async () => { throw new DOMException('', 'TimeoutError') })
+  await assert.rejects(fetchAnalysisEvents(1), /zamanında yanıt vermedi/)
+})
+
+test('bozuk yanıt başarılı işlem sayılmaz', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('<html>'))
+  await assert.rejects(getAnalysis(1), /geçersiz yanıt/)
 })
