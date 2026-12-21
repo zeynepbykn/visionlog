@@ -2,13 +2,12 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getCurrentUser, logout } from './services/authApi.js'
 import LoginScreen from './components/LoginScreen.vue'
-import { checkHealth, getAnalysis, startAnalysis } from './services/api.js'
+import { getAnalysis, startAnalysis } from './services/api.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
 import EventEvidencePanel from './components/EventEvidencePanel.vue'
 import { fetchAnalysisFrames } from './services/eventsApi.js'
 
-const status = ref('Henüz kontrol edilmedi.')
 const currentUser = ref(null)
 const checkingSession = ref(true)
 const logoutError = ref('')
@@ -28,7 +27,6 @@ async function signOut() {
     currentUser.value = null
   } catch (error) { logoutError.value = error.message }
 }
-const checking = ref(false)
 const uploadedVideoId = ref(null)
 const savedZoneId = ref(null)
 const analysisId = ref(null)
@@ -133,18 +131,6 @@ async function startSelectedAnalysis() {
   }
 }
 
-async function checkBackend() {
-  checking.value = true
-  try {
-    const result = await checkHealth()
-    status.value = `API yanıtı: ${result.status}. Veritabanı ve model kontrol edilmedi.`
-  } catch {
-    status.value = 'API bağlantısı kurulamadı. Backend açık mı?'
-  } finally {
-    checking.value = false
-  }
-}
-
 onBeforeUnmount(stopPolling)
 </script>
 
@@ -156,10 +142,6 @@ onBeforeUnmount(stopPolling)
     <p>{{ currentUser.name }} · {{ currentUser.email }} <button type="button" @click="signOut">Çıkış yap</button></p>
     <p v-if="logoutError" role="alert">{{ logoutError }}</p>
     <p>Video yükleyip bölge kaydettikten sonra yasak bölge analizini başlatabilirsiniz.</p>
-    <button type="button" :disabled="checking" @click="checkBackend">
-      {{ checking ? 'Kontrol ediliyor…' : 'Backend bağlantısını kontrol et' }}
-    </button>
-    <p role="status">{{ status }}</p>
     <VideoZoneSetup
       ref="videoZoneSetup"
       @video-selected="resetForNewVideo"
