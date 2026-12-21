@@ -54,7 +54,7 @@ test('analiz başlatma ve durum sorgusu ortak API biçimini kullanır', async ()
     assert.equal((await getAnalysis(12)).id, 12)
     assert.equal(requests[0][0], '/api/analyses')
     assert.equal(requests[0][1].method, 'POST')
-    assert.deepEqual(JSON.parse(requests[0][1].body), { video_id: 5, zone_id: 7 })
+    assert.deepEqual(JSON.parse(requests[0][1].body), { video_id: 5, zone_id: 7, rule_type: 'restricted_entry' })
     assert.equal(requests[1][0], '/api/analyses/12')
   } finally {
     globalThis.fetch = originalFetch

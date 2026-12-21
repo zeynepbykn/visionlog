@@ -7,7 +7,8 @@ import LandingPage from './components/LandingPage.vue'
 import AnalysisHistory from './components/AnalysisHistory.vue'
 import TeamAccess from './components/TeamAccess.vue'
 import LoginScreen from './components/LoginScreen.vue'
-import RestrictedEntrySettings from './components/RestrictedEntrySettings.vue'
+import ZoneRuleSettings from './components/ZoneRuleSettings.vue'
+import { ruleLabels } from './utils/ruleLabels.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
 import EventEvidencePanel from './components/EventEvidencePanel.vue'
@@ -50,10 +51,11 @@ const {
 } = useAnalysis(canEdit, () => { selectedEvent.value = null }, activeAnalysis, refreshActive)
 
 const rulesPanel = ref(null)
+const ruleType = ref('restricted_entry')
 const canStartWithRule = computed(() => canStart.value && !!rulesPanel.value?.ready)
 
 function startWithSavedRule() {
-  if (canStartWithRule.value) return startSelectedAnalysis()
+  if (canStartWithRule.value) return startSelectedAnalysis(ruleType.value)
 }
 
 const stage = computed(() => {
@@ -135,6 +137,7 @@ async function signOut() {
             <h2 id="active-job-title">Aktif analiz</h2>
             <template v-if="activeAnalysis">
               <p class="active-job-video">{{ activeAnalysis.video_name }}</p>
+              <p>{{ ruleLabels[activeAnalysis.rule_type] }}</p>
               <p role="status">
                 Analiz #{{ activeAnalysis.id }} ·
                 {{ activeAnalysis.cancel_requested_at ? 'Durduruluyor…' : statusLabels[activeAnalysis.status] }}
@@ -168,10 +171,17 @@ async function signOut() {
 
       <section v-if="canEdit" v-show="savedZoneId || analysisId" aria-labelledby="analysis-title">
         <h2 id="analysis-title">Analiz</h2>
-        <RestrictedEntrySettings
+        <div v-if="uploadedVideoId !== null && savedZoneId !== null" class="rule-selector">
+          <label for="analysis-rule-type">Analiz kuralı</label>
+          <select id="analysis-rule-type" v-model="ruleType" :disabled="starting">
+            <option v-for="(label, type) in ruleLabels" :key="type" :value="type">{{ label }}</option>
+          </select>
+        </div>
+        <ZoneRuleSettings
           v-if="uploadedVideoId !== null && savedZoneId !== null"
-          :key="uploadedVideoId + ':' + savedZoneId"
+          :key="uploadedVideoId + ':' + savedZoneId + ':' + ruleType"
           ref="rulesPanel"
+          :rule-type="ruleType"
           :video-id="uploadedVideoId"
           :zone-id="savedZoneId"
           :disabled="starting"

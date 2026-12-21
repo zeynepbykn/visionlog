@@ -121,7 +121,8 @@ senaryolarının uygulanmış API listesi değildir.
 | Bölge kaydet | `POST /api/videos/{video_id}/zones` | JSON: `name`, `points`; yanıtta `id`, `video_id`, `name`, `points` |
 | Bölgeleri listele | `GET /api/videos/{video_id}/zones` | Videoya bağlı bölge listesi |
 | Yasak giriş eşikleri | `GET /api/videos/{video_id}/zones/{zone_id}/restricted-entry` ve `PUT /api/videos/{video_id}/zones/{zone_id}/restricted-entry` | İşletme yöneticisi ardışık kare sayısını, takip kaybı toleransını ve bölge dışında bekleme süresini ayarlar. |
-| Analiz başlat | `POST /api/analyses` | JSON: `video_id`, `zone_id`; yalnızca seçilen bölge işlenir. Eşikler analiz kaydına kopyalanır. |
+| Kapasite eşikleri | `GET` ve `PUT /api/videos/{video_id}/zones/{zone_id}/capacity` | Kişi sınırı ve ardışık kare eşiği. Kapasite ayarı yapılmamış bölge için GET yanıtı `null`. |
+| Analiz başlat | `POST /api/analyses` | JSON: `video_id`, `zone_id` ve isteğe bağlı `rule_type` (`restricted_entry` veya `capacity_exceeded`); yalnızca seçilen bölge işlenir. Eşikler analiz kaydına kopyalanır. |
 | Aktif analiz | `GET /api/analyses/active` | Yöneticinin işletmesindeki etkin analiz ve video adı |
 | Analiz durdur | `POST /api/analyses/{analysis_id}/cancel` | Sıradaki analizi durdurur veya çalışan analiz için durdurma isteği kaydeder. Olay ve kanıt kayıtları korunur. |
 | Durum sorgula | `GET /api/analyses/{analysis_id}` | Analizin güncel durumu |

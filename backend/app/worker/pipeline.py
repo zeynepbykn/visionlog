@@ -3,9 +3,10 @@
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
+from app.rules.capacity_engine import CapacityEngine
 from app.rules.event_engine import EventEngine
 from app.rules.geometry import build_zone_frame_result, prepare_polygon
-from app.schemas.rule import RestrictedEntrySettings
+from app.schemas.rule import CapacitySettings, RestrictedEntrySettings
 
 
 class AnalysisCancelled(Exception):
@@ -23,7 +24,7 @@ def process_video_zones(
     on_event: Callable[[dict[str, Any], Any], None],
     on_frame: Callable[[dict[str, Any]], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
-    rule_settings: RestrictedEntrySettings | None = None,
+    rule_settings: RestrictedEntrySettings | CapacitySettings | None = None,
 ) -> None:
     """Her kareyi bütün bölgelerde değerlendirip değişen olayları iletir.
 
@@ -37,7 +38,8 @@ def process_video_zones(
     if not prepared_zones:
         raise ValueError("Analiz için en az bir bölge gereklidir")
 
-    engine = EventEngine(
+    engine_type = CapacityEngine if isinstance(rule_settings, CapacitySettings) else EventEngine
+    engine = engine_type(
         analysis_id=analysis_id,
         organization_id=organization_id,
         video_id=video_id,
@@ -69,6 +71,7 @@ def process_video_zones(
                 if notification["ended_at_s"] is None:
                     # Kanıt karesindeki kutuları olayla birlikte sakla; tüm kareleri depolama.
                     notification["metadata"] = {
+                        **event.get("metadata", {}),
                         "detections": [
                             {
                                 "track_id": track.get("track_id"),

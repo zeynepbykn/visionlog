@@ -102,7 +102,7 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
 
         with runner.claim_queued_analysis(analysis_id) as claimed:
             assert claimed == {
-                "id": analysis_id, **payload,
+                "id": analysis_id, **payload, "rule_type": "restricted_entry",
                 "rule_settings": {"min_consecutive_frames": 3, "missing_timeout_s": 2.0, "min_outside_s": 0.5},
             }
             runner.run_analysis(claimed, tracker_factory=FakeTracker)
@@ -261,6 +261,71 @@ def test_cancel_analysis_preserves_existing_events(running, monkeypatch, tmp_pat
             evidence = client.get(f"/api/events/{events[0]['id']}/evidence")
             assert evidence.status_code == 200
             assert evidence.content.startswith(b"\xff\xd8")
+    finally:
+        with get_connection() as conn:
+            conn.execute("DELETE FROM videos WHERE id = %s", (video_id,))
+
+
+def test_capacity_rule_uses_saved_limit_and_counts_people_without_track_ids(monkeypatch, tmp_path):
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path))
+    with get_connection() as conn:
+        video_id = conn.execute(
+            "INSERT INTO videos (organization_id, filename, file_path) VALUES (1, 'capacity.mp4', 'capacity.mp4') RETURNING id"
+        ).fetchone()[0]
+        zone_id = conn.execute(
+            """INSERT INTO zones (video_id, name, points)
+               VALUES (%s, 'Test', '[[0,0],[1,0],[1,1],[0,1]]') RETURNING id""", (video_id,)
+        ).fetchone()[0]
+    settings_url = f"/api/videos/{video_id}/zones/{zone_id}/capacity"
+    payload = {"video_id": video_id, "zone_id": zone_id, "rule_type": "capacity_exceeded"}
+    try:
+        assert client.get(settings_url).json() is None
+        assert client.post("/api/analyses", json=payload).status_code == 422
+        for invalid in [
+            {"max_people": -1, "min_consecutive_frames": 2},
+            {"max_people": 1.5, "min_consecutive_frames": 2},
+            {"max_people": 1, "min_consecutive_frames": 0},
+            {"max_people": 1, "min_consecutive_frames": True},
+        ]:
+            assert client.put(settings_url, json=invalid).status_code == 422
+
+        settings = {"max_people": 1, "min_consecutive_frames": 2}
+        assert client.put(settings_url, json=settings).json() == settings
+        created = client.post("/api/analyses", json=payload)
+        assert created.status_code == 201
+        job_id = created.json()["id"]
+        assert created.json()["rule_type"] == "capacity_exceeded"
+        assert client.put(settings_url, json={**settings, "max_people": 10}).status_code == 200
+
+        class CountTracker:
+            def analyze_video(self, *, video_path, analysis_id, on_frame_processed, collect_frames):
+                frame = np.zeros((64, 64, 3), dtype=np.uint8)
+                for index, count in enumerate([2, 1, 2, 2, 3, 1, 2, 2]):
+                    on_frame_processed({
+                        "analysis_id": analysis_id,
+                        "frame_index": index,
+                        "timestamp_s": float(index),
+                        "tracks": [
+                            {"track_id": None, "bbox_xyxy": [0.1 + i * 0.2, 0.2, 0.2 + i * 0.2, 0.8]}
+                            for i in range(count)
+                        ],
+                    }, frame)
+
+        with runner.claim_queued_analysis(job_id) as job:
+            assert job["rule_settings"] == settings
+            runner.run_analysis(job, tracker_factory=CountTracker)
+            runner.update_analysis_status(job_id, "completed")
+
+        events = client.get(f"/api/analyses/{job_id}/events").json()
+        assert [(event["started_at_s"], event["evidence_timestamp_s"], event["ended_at_s"]) for event in events] == [
+            (2.0, 3.0, 5.0), (6.0, 7.0, 7.0),
+        ]
+        assert all(event["event_type"] == "capacity_exceeded" and event["track_id"] is None for event in events)
+        assert events[0]["metadata"]["person_count"] == 2
+        assert events[0]["metadata"]["max_people"] == 1
+        assert len(events[0]["metadata"]["detections"]) == 2
+        assert client.get(f"/api/events/{events[0]['id']}/evidence").status_code == 200
+        assert client.get("/api/analyses").json()["items"][0]["rule_type"] == "capacity_exceeded"
     finally:
         with get_connection() as conn:
             conn.execute("DELETE FROM videos WHERE id = %s", (video_id,))

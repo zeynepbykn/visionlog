@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import EventList from './EventList.vue'
 import EventEvidencePanel from './EventEvidencePanel.vue'
+import { ruleLabels } from '../utils/ruleLabels.js'
 import { listAnalysisHistory } from '../services/api.js'
 
 defineProps({ canReview: Boolean })
@@ -75,7 +76,7 @@ function applyReview(event) {
         <li v-for="analysis in entries" :key="analysis.id">
           <div class="history-name">
             <strong>{{ analysis.video_name }}</strong>
-            <span>{{ analysis.zone_name || 'Bölge bilgisi yok' }}</span>
+            <span>{{ analysis.zone_name || 'Bölge bilgisi yok' }} · {{ ruleLabels[analysis.rule_type] }}</span>
           </div>
           <time :datetime="analysis.created_at">{{ dateFormatter.format(new Date(analysis.created_at)) }}</time>
           <span class="history-state" :data-status="analysis.status">{{ statusLabels[analysis.status] }}</span>
@@ -89,7 +90,7 @@ function applyReview(event) {
     <template v-else>
       <button type="button" class="btn outline history-back" @click="backToHistory">← Analiz geçmişine dön</button>
       <h1 ref="detailTitle" tabindex="-1">{{ selectedAnalysis.video_name }}</h1>
-      <p>{{ selectedAnalysis.zone_name || 'Bölge bilgisi yok' }} ·
+      <p>{{ selectedAnalysis.zone_name || 'Bölge bilgisi yok' }} · {{ ruleLabels[selectedAnalysis.rule_type] }} ·
         {{ dateFormatter.format(new Date(selectedAnalysis.created_at)) }} ·
         {{ statusLabels[selectedAnalysis.status] }}</p>
       <EventList

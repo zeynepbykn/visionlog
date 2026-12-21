@@ -33,7 +33,8 @@ etkileyebilir. Bu nedenle olay kayıtları insan incelemesine sunulur.
 ## Prototipin kapsamı
 
 Mevcut sürüm yerel ortamda kayıtlı MP4 videolarını işler. Canlı kamera
-bağlantısı, baret ihlali ve kapasite aşımı uyarıları henüz desteklenmez.
+bağlantısı ve baret ihlali henüz desteklenmez. Bölge başına yasak giriş
+veya kişi kapasitesi kuralıyla analiz yapılabilir.
 Video, analiz ve olay kayıtlarına erişim işletme ve kullanıcı rolüne göre
 sınırlandırılır. Ekip yönetimi ekranı henüz yoktur.
 

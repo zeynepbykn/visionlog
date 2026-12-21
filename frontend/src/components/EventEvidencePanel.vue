@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, useId, watch } from 'vue'
+import { ruleLabels } from '../utils/ruleLabels.js'
 import { fetchVideoZones, getEventEvidenceUrl, saveEventReview } from '../services/eventsApi'
 
 const props = defineProps({
@@ -152,13 +153,21 @@ watch(
           <dd>#{{ event.id }}</dd>
 
           <dt>Olay Türü</dt>
-          <dd>{{ event.event_type === 'restricted_entry' ? 'Yasak Bölgeye Giriş' : event.event_type }}</dd>
+          <dd>{{ ruleLabels[event.event_type] || event.event_type }}</dd>
 
           <dt>Bölge</dt>
           <dd>#{{ event.zone_id ?? '-' }}</dd>
 
-          <dt>Kişi (Track)</dt>
-          <dd>{{ event.track_id ?? '-' }}</dd>
+          <template v-if="event.event_type === 'capacity_exceeded'">
+            <dt>Kanıt karesindeki kişi sayısı</dt>
+            <dd>{{ event.metadata?.person_count ?? '—' }}</dd>
+            <dt>Kişi sınırı</dt>
+            <dd>{{ event.metadata?.max_people ?? '—' }}</dd>
+          </template>
+          <template v-else>
+            <dt>Kişi (Track)</dt>
+            <dd>{{ event.track_id ?? '-' }}</dd>
+          </template>
 
           <dt>Başlangıç</dt>
           <dd>{{ formatTime(event.started_at_s) }}</dd>

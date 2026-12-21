@@ -99,7 +99,7 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     monkeypatch.setattr(runner, "FrameSink", FakeFrameSink)
 
     runner.run_analysis(
-        {"id": 12, "video_id": 5, "zone_id": 7,
+        {"id": 12, "video_id": 5, "zone_id": 7, "rule_type": "restricted_entry",
          "rule_settings": {"min_consecutive_frames": 2, "missing_timeout_s": 1.5, "min_outside_s": 0.5}},
         tracker_factory=FakeTracker,
         on_event=lambda event, frame: events.append(event),

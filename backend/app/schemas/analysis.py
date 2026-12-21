@@ -4,6 +4,8 @@ from datetime import datetime
 from typing import Any, Literal
 from pydantic import BaseModel
 
+from app.schemas.rule import RuleType
+
 AnalysisStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
 
 
@@ -12,6 +14,7 @@ class AnalysisCreate(BaseModel):
 
     video_id: int
     zone_id: int
+    rule_type: RuleType = "restricted_entry"
 
 
 class AnalysisResponse(BaseModel):
@@ -20,6 +23,7 @@ class AnalysisResponse(BaseModel):
     id: int
     video_id: int
     zone_id: int | None = None
+    rule_type: RuleType
     status: AnalysisStatus          # queued, running, completed, failed, cancelled
     cancel_requested_at: datetime | None = None
     error_message: str | None = None
@@ -36,6 +40,7 @@ class AnalysisHistoryItem(BaseModel):
     id: int
     video_name: str
     zone_name: str | None
+    rule_type: RuleType
     status: Literal["completed", "failed", "cancelled"]
     created_at: datetime
 

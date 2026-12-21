@@ -1,21 +1,32 @@
-"""Yasak giriş kuralının kaydedilebilir eşikleri."""
+"""Bölgelere kaydedilebilen güvenlik kuralları."""
 
 from math import isfinite
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class RestrictedEntrySettings(BaseModel):
+RuleType = Literal["restricted_entry", "capacity_exceeded"]
+
+
+class RuleSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
 
-    min_consecutive_frames: int = Field(ge=1)
-    missing_timeout_s: float = Field(ge=0)
-    min_outside_s: float = Field(ge=0)
-
-    @field_validator("min_consecutive_frames", "missing_timeout_s", "min_outside_s", mode="before")
+    @field_validator("*", mode="before")
     @classmethod
     def reject_non_finite(cls, value):
         if isinstance(value, float) and not isfinite(value):
             raise HTTPException(status_code=422, detail="Eşikler sonlu sayılar olmalıdır.")
         return value
+
+
+class RestrictedEntrySettings(RuleSettings):
+    min_consecutive_frames: int = Field(ge=1)
+    missing_timeout_s: float = Field(ge=0)
+    min_outside_s: float = Field(ge=0)
+
+
+class CapacitySettings(RuleSettings):
+    max_people: int = Field(ge=0)
+    min_consecutive_frames: int = Field(ge=1)

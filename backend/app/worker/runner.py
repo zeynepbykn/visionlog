@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 from app.config import get_storage_dir
 from app.db.analysis_lock import LOCK_NAMESPACE, recover_interrupted
 from app.db.database import get_connection
-from app.schemas.rule import RestrictedEntrySettings
+from app.schemas.rule import CapacitySettings, RestrictedEntrySettings
 from app.worker.pipeline import AnalysisCancelled, process_video_zones
 
 logger = logging.getLogger(__name__)
@@ -27,7 +27,7 @@ def claim_queued_analysis(analysis_id: int | None = None) -> Iterator[dict[str, 
     with get_connection() as conn:
         recover_interrupted(conn)
         with conn.cursor(row_factory=dict_row) as cur:
-            query = "SELECT id, video_id, zone_id, rule_settings FROM analyses WHERE status = 'queued'"
+            query = "SELECT id, video_id, zone_id, rule_type, rule_settings FROM analyses WHERE status = 'queued'"
             params = ()
             if analysis_id is not None:
                 query += " AND id = %s"
@@ -131,7 +131,7 @@ class EventSink:
     """Bir olayın açılış ve kapanış bildirimlerini aynı DB satırına yazar."""
 
     def __init__(self) -> None:
-        self._event_ids: dict[tuple[int, int, int, float], int] = {}
+        self._event_ids: dict[tuple[int, int, int | None, float], int] = {}
 
     def __call__(self, event: dict[str, Any], frame: Any) -> None:
         key = (event["analysis_id"], event["zone_id"], event["track_id"], event["started_at_s"])
@@ -185,7 +185,8 @@ def run_analysis(
 ) -> None:
     if should_cancel is not None and should_cancel():
         raise AnalysisCancelled
-    rule_settings = RestrictedEntrySettings.model_validate(analysis["rule_settings"])
+    settings_model = CapacitySettings if analysis["rule_type"] == "capacity_exceeded" else RestrictedEntrySettings
+    rule_settings = settings_model.model_validate(analysis["rule_settings"])
     video_path, organization_id, zones = load_video_and_zones(analysis["video_id"], analysis["zone_id"])
     if tracker_factory is None:
         from app.vision.person_tracker import PersonTracker

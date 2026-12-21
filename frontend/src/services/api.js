@@ -22,26 +22,27 @@ export function createZone(videoId, name, points) {
   })
 }
 
-function restrictedEntryUrl(videoId, zoneId) {
-  return `/api/videos/${encodeURIComponent(videoId)}/zones/${encodeURIComponent(zoneId)}/restricted-entry`
+function zoneRuleUrl(videoId, zoneId, ruleType) {
+  const rulePath = ruleType === 'capacity_exceeded' ? 'capacity' : 'restricted-entry'
+  return `/api/videos/${encodeURIComponent(videoId)}/zones/${encodeURIComponent(zoneId)}/${rulePath}`
 }
 
-export function getRestrictedEntrySettings(videoId, zoneId) {
-  return apiRequest(restrictedEntryUrl(videoId, zoneId), { signal: AbortSignal.timeout(10000) })
+export function getZoneRuleSettings(videoId, zoneId, ruleType) {
+  return apiRequest(zoneRuleUrl(videoId, zoneId, ruleType), { signal: AbortSignal.timeout(10000) })
 }
 
-export function updateRestrictedEntrySettings(videoId, zoneId, settings) {
-  return apiRequest(restrictedEntryUrl(videoId, zoneId), {
+export function updateZoneRuleSettings(videoId, zoneId, ruleType, settings) {
+  return apiRequest(zoneRuleUrl(videoId, zoneId, ruleType), {
     method: 'PUT',
     json: settings,
     signal: AbortSignal.timeout(10000),
   })
 }
 
-export function startAnalysis(videoId, zoneId) {
+export function startAnalysis(videoId, zoneId, ruleType = 'restricted_entry') {
   return apiRequest('/api/analyses', {
     method: 'POST',
-    json: { video_id: videoId, zone_id: zoneId },
+    json: { video_id: videoId, zone_id: zoneId, rule_type: ruleType },
     messages: { 409: 'Önceki analiz sürüyor veya sırada bekliyor. Tamamlandığında tekrar deneyin.' },
   })
 }

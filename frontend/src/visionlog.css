@@ -168,6 +168,8 @@ button:disabled { cursor: not-allowed; color: #63768d; background: #edf2f8; }
 .active-job p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .active-job .active-job-video { color: var(--navy); font-weight: 700; }
 .active-job a { color: var(--accent-dark); font-weight: 700; }
+.workspace .rule-selector { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.workspace .rule-selector label { font-weight: 700; }
 .workspace .analysis-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
 .workspace .analysis-status p { margin: 0; }
 .workspace .analysis-status + p { margin-bottom: 0; }

@@ -61,6 +61,8 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path, monkeypatc
         f"/api/analyses/{analysis_id}/frames",
         f"/api/events/{event_id}/evidence",
     ]
+    capacity_path = f"/api/videos/{video_id}/zones/{zone_id}/capacity"
+    capacity = {"max_people": 2, "min_consecutive_frames": 3}
     rule_path = f"/api/videos/{video_id}/zones/{zone_id}/restricted-entry"
     settings = {"min_consecutive_frames": 5, "missing_timeout_s": 0.5, "min_outside_s": 0.25}
     content_path = f"/api/videos/{video_id}/content"
@@ -74,6 +76,8 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path, monkeypatc
             assert client.get("/api/analyses/active").json() is None
             assert client.post(f"/api/analyses/{analysis_id}/cancel").status_code == 404
             assert client.get(content_path).status_code == 404
+            assert client.get(capacity_path).status_code == 404
+            assert client.put(capacity_path, json=capacity).status_code == 404
             assert client.get(rule_path).status_code == 404
             assert client.put(rule_path, json=settings).status_code == 404
             history = client.get("/api/analyses")
@@ -91,6 +95,7 @@ def test_resources_are_scoped_to_the_signed_in_organization(tmp_path, monkeypatc
 
             user["organization_id"] = org_id
             assert client.get(content_path).status_code == 403
+            assert client.put(capacity_path, json=capacity).status_code == 403
             assert client.put(rule_path, json=settings).status_code == 403
             user["role"] = "business_admin"
             assert client.put(rule_path, json=settings).json() == settings

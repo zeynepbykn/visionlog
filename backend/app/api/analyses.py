@@ -25,7 +25,7 @@ def list_analysis_history(
 ):
     """İşletmenin sona ermiş analizlerini en yeni işten başlayarak sayfalar."""
     query = """
-        SELECT a.id, v.filename AS video_name, z.name AS zone_name, a.status, a.created_at
+        SELECT a.id, v.filename AS video_name, z.name AS zone_name, a.rule_type, a.status, a.created_at
         FROM analyses a
         JOIN videos v ON v.id = a.video_id
         LEFT JOIN zones z ON z.id = a.zone_id AND z.video_id = v.id
@@ -62,12 +62,16 @@ def create_analysis(payload: AnalysisCreate, user: dict = Depends(require_editor
                 raise HTTPException(status_code=404, detail="Video bulunamadı.")
 
             cur.execute(
-                "SELECT rule_settings FROM zones WHERE id = %s AND video_id = %s",
+                "SELECT rule_settings, capacity_settings FROM zones WHERE id = %s AND video_id = %s",
                 (payload.zone_id, payload.video_id),
             )
             zone = cur.fetchone()
             if zone is None:
                 raise HTTPException(status_code=422, detail="Seçilen bölge bu videoya ait değil.")
+
+            settings = zone["rule_settings"] if payload.rule_type == "restricted_entry" else zone["capacity_settings"]
+            if settings is None:
+                raise HTTPException(status_code=422, detail="Önce bu bölgenin kapasite eşiklerini kaydedin.")
 
             recover_interrupted(conn)
             # 2. Tek aktif analiz kuralı: Sırada veya çalışan başka analiz varsa 409 dön
@@ -87,11 +91,11 @@ def create_analysis(payload: AnalysisCreate, user: dict = Depends(require_editor
             # 3. Yeni analiz kaydını 'queued' durumuyla oluştur
             cur.execute(
                 """
-                INSERT INTO analyses (video_id, zone_id, rule_settings, status)
-                VALUES (%s, %s, %s, 'queued')
-                RETURNING id, video_id, zone_id, status, error_message, started_at, finished_at, created_at
+                INSERT INTO analyses (video_id, zone_id, rule_type, rule_settings, status)
+                VALUES (%s, %s, %s, %s, 'queued')
+                RETURNING id, video_id, zone_id, rule_type, status, error_message, started_at, finished_at, created_at
                 """,
-                (payload.video_id, payload.zone_id, Jsonb(zone["rule_settings"])),
+                (payload.video_id, payload.zone_id, payload.rule_type, Jsonb(settings)),
             )
             analysis = cur.fetchone()
         conn.commit()
@@ -170,7 +174,7 @@ def get_analysis(analysis_id: int, user: dict = Depends(require_organization)):
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, video_id, zone_id, status, cancel_requested_at, error_message, started_at, finished_at, created_at
+                SELECT id, video_id, zone_id, rule_type, status, cancel_requested_at, error_message, started_at, finished_at, created_at
                 FROM analyses
                 WHERE id = %s
                 """,

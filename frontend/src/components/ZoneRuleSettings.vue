@@ -1,14 +1,16 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { getRestrictedEntrySettings, updateRestrictedEntrySettings } from '../services/api.js'
+import { getZoneRuleSettings, updateZoneRuleSettings } from '../services/api.js'
+import { ruleLabels } from '../utils/ruleLabels.js'
 
 const props = defineProps({
   videoId: { type: Number, required: true },
   zoneId: { type: Number, required: true },
+  ruleType: { type: String, required: true },
   disabled: Boolean,
 })
 
-const fields = [
+const restrictedEntryFields = [
   { key: 'min_consecutive_frames', label: 'Ardışık kare sayısı', min: 1, step: '1',
     help: 'Olay açılmadan önce kişi bölgede kaç kare üst üste görünmeli?' },
   { key: 'missing_timeout_s', label: 'Takip kaybı toleransı (sn)', min: 0, step: 'any',
@@ -17,14 +19,22 @@ const fields = [
     help: 'Kişi bölge dışında ne kadar kalırsa olay kapatılacak?' },
 ]
 
-const draft = reactive({})
+const capacityFields = [
+  { key: 'max_people', label: 'Kişi sınırı', min: 0, step: '1',
+    help: 'Bölgede aynı anda bulunabilecek en fazla kişi sayısı.' },
+  { key: 'min_consecutive_frames', label: 'Ardışık kare sayısı', min: 1, step: '1',
+    help: 'Olay açılmadan önce sınır kaç kare üst üste aşılmalı?' },
+]
+const fields = computed(() => props.ruleType === 'capacity_exceeded' ? capacityFields : restrictedEntryFields)
+const draft = reactive({ min_consecutive_frames: 3, max_people: '' })
+const loaded = ref(false)
 const saved = ref(null)
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
-const dirty = computed(() => saved.value !== null && fields.some(({ key }) => draft[key] !== saved.value[key]))
-const valid = computed(() => fields.every(({ key, min, step }) => {
+const dirty = computed(() => loaded.value && (saved.value === null || fields.value.some(({ key }) => draft[key] !== saved.value[key])))
+const valid = computed(() => fields.value.every(({ key, min, step }) => {
   const value = draft[key]
   return Number.isFinite(value) && value >= min && (step !== '1' || Number.isSafeInteger(value))
 }))
@@ -39,7 +49,9 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    setSaved(await getRestrictedEntrySettings(props.videoId, props.zoneId))
+    const settings = await getZoneRuleSettings(props.videoId, props.zoneId, props.ruleType)
+    if (settings !== null) setSaved(settings)
+    loaded.value = true
   } catch (cause) {
     error.value = cause.message
   } finally {
@@ -53,7 +65,8 @@ async function save() {
   error.value = ''
   notice.value = ''
   try {
-    setSaved(await updateRestrictedEntrySettings(props.videoId, props.zoneId, { ...draft }))
+    const settings = Object.fromEntries(fields.value.map(({ key }) => [key, draft[key]]))
+    setSaved(await updateZoneRuleSettings(props.videoId, props.zoneId, props.ruleType, settings))
     notice.value = 'Eşikler kaydedildi. Yeni analizler bu değerleri kullanacak.'
   } catch (cause) {
     error.value = cause.message
@@ -68,10 +81,10 @@ defineExpose({ ready })
 
 <template>
   <div class="rule-settings">
-    <h3>Yasak giriş kuralı</h3>
+    <h3>{{ ruleLabels[ruleType] }}</h3>
     <p>Bu bölgenin eşikleri analiz başlatıldığında sabitlenir.</p>
     <p v-if="loading" role="status">Eşikler yükleniyor…</p>
-    <form v-else-if="saved" @submit.prevent="save">
+    <form v-else-if="loaded" @submit.prevent="save">
       <fieldset :disabled="saving || disabled">
         <div v-for="field in fields" :key="field.key" class="rule-field">
           <label :for="'rule-' + field.key">{{ field.label }}</label>
@@ -84,13 +97,13 @@ defineExpose({ ready })
       <button type="submit" :disabled="!dirty || !valid || saving || disabled">
         {{ saving ? 'Kaydediliyor…' : 'Eşikleri kaydet' }}
       </button>
-      <button v-if="dirty" class="btn outline" type="button" :disabled="saving || disabled"
+      <button v-if="dirty && saved" class="btn outline" type="button" :disabled="saving || disabled"
         @click="setSaved(saved); error = ''">Değişikliği geri al</button>
       <p v-if="dirty && !saving">Analizi başlatmadan önce değişiklikleri kaydedin.</p>
     </form>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
-    <button v-if="error && !saved && !loading" type="button" @click="load">Tekrar dene</button>
+    <button v-if="error && !loaded && !loading" type="button" @click="load">Tekrar dene</button>
   </div>
 </template>
 
