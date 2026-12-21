@@ -46,9 +46,9 @@ defineProps({ step: { type: Number, required: true } })
       <use href="#shelf" x="-182" y="169"/><use href="#box" x="560" y="173"/>
       <use href="#box" x="627" y="203"/><use href="#box" x="640" y="146"/>
       <g v-if="step > 0">
-        <path d="M311 112H465L553 279H216Z" stroke="#6543fa" fill="#6946fb" fill-opacity=".22" stroke-width="3"/>
+        <path d="M311 112H465L553 279H216Z" style="stroke: var(--accent); fill: var(--accent)" fill-opacity=".22" stroke-width="3"/>
         <path d="M311 112H465L553 279H216Z" fill="none" stroke="white" stroke-width="6" stroke-dasharray="1 153 1 188 1 336 1 500"/>
-        <rect x="311" y="87" width="124" height="25" fill="#5735d0"/>
+        <rect x="311" y="87" width="124" height="25" style="fill: var(--accent)"/>
         <text x="322" y="104" fill="white" font-size="14">Yükleme alanı</text>
       </g>
       <use href="#person" x="382" y="194"/><use href="#person" x="161" y="219"/>
@@ -57,7 +57,7 @@ defineProps({ step: { type: Number, required: true } })
         <rect x="127" y="164" width="68" height="114" stroke="#00865a"/>
       </g>
       <g v-if="step === 3">
-        <rect x="20" y="18" width="245" height="36" fill="#271938"/>
+        <rect x="20" y="18" width="245" height="36" style="fill: var(--navy)"/>
         <text x="34" y="41" fill="white" font-size="16">00:14:32 · Yasak bölgeye giriş</text>
       </g>
     </svg>

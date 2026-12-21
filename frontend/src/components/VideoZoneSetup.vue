@@ -184,9 +184,9 @@ onBeforeUnmount(() => {
   <section aria-labelledby="zone-title">
     <div :class="{ 'upload-start': !videoUrl }">
       <svg v-if="!videoUrl" width="72" height="62" viewBox="0 0 72 62" aria-hidden="true">
-        <rect x="10" y="5" width="52" height="42" rx="4" fill="#dcd3ff" transform="rotate(-9 36 26)" />
-        <rect x="8" y="12" width="56" height="42" rx="4" fill="white" stroke="#6439df" stroke-width="2" />
-        <path d="M30 24v18l15-9Z" fill="#6439df" />
+        <rect x="10" y="5" width="52" height="42" rx="4" style="fill: var(--accent-light)" transform="rotate(-9 36 26)" />
+        <rect x="8" y="12" width="56" height="42" rx="4" fill="white" style="stroke: var(--accent)" stroke-width="2" />
+        <path d="M30 24v18l15-9Z" style="fill: var(--accent)" />
       </svg>
       <h2 id="zone-title">{{ videoName || 'Kamera kaydınızı seçin' }}</h2>
       <p v-if="!videoUrl">MP4 · En fazla 500 MiB</p>
@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .preview { max-width: 720px; }
-.video-frame { position: relative; border-radius: 6px; overflow: hidden; background: #17112e; }
+.video-frame { position: relative; border-radius: 6px; overflow: hidden; background: var(--navy); }
 .zone-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .zone-actions { max-width: 960px; margin-inline: auto; }
 @media (max-width: 760px) {
@@ -315,7 +315,7 @@ h2 { overflow-wrap: anywhere; }
 .upload-start svg { margin-bottom: 16px; }
 .upload-start .tools { justify-content: center; }
 .file-picker { position: relative; overflow: hidden; padding: 14px 28px; }
-.file-picker:focus-within { outline: 2px solid #2365cb; outline-offset: 4px; }
+.file-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }
 .file-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .file-picker:has(:disabled) { opacity: .6; }
 </style>
