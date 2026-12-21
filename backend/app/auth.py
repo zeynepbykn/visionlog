@@ -53,14 +53,20 @@ def require_user(visionlog_session: str | None = Cookie(default=None)) -> dict:
     return user
 
 
-def require_reviewer(user: dict = Depends(require_user)) -> dict:
+def require_organization(user: dict = Depends(require_user)) -> dict:
+    if user["role"] == "platform_admin" or user.get("organization_id") is None:
+        raise HTTPException(status_code=403, detail="Bu işlem için bir işletme hesabı gerekiyor.")
+    return user
+
+
+def require_reviewer(user: dict = Depends(require_organization)) -> dict:
     if user["role"] != "event_reviewer":
         raise HTTPException(status_code=403, detail="Olay değerlendirme yetkiniz yok.")
     return user
 
 
-def require_editor(user: dict = Depends(require_user)) -> dict:
-    if user["role"] not in {"platform_admin", "business_admin"}:
+def require_editor(user: dict = Depends(require_organization)) -> dict:
+    if user["role"] != "business_admin":
         raise HTTPException(status_code=403, detail="Video, bölge veya analiz oluşturma yetkiniz yok.")
     return user
 

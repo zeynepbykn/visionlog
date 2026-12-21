@@ -31,7 +31,7 @@ const questions = [
   ['Canlı kamera bağlayabilir miyim?', 'Bu sürüm kayıtlı MP4 videolarıyla çalışır. Her kayıt en fazla 500 MiB olabilir.'],
   ['Sistem bölgeye girişi nasıl belirliyor?', 'Kişiyi çevreleyen kutunun alt kenarının orta noktası izlenir. Bu nokta art arda üç kare boyunca içeride kaldığında olay oluşturulur.'],
   ['Bir olayı kim doğrulayabilir?', 'Yönetici analizi başlatır. İzleyici kayıtları görebilir. Olay inceleyicisi görüntüyü kontrol edip “Doğrulandı” veya “Yanlış Alarm” kararını kaydeder.'],
-  ['Videolar nerede tutuluyor?', 'Yüklenen videolar ve kanıt kareleri yerel sunucuda tutulur. Bu prototipte işletme bazında veri ayrımı yoktur. Yalnızca kullanım izniniz olan kayıtları yükleyin.'],
+  ['Videolar nerede tutuluyor?', 'Yüklenen videolar ve kanıt kareleri yerel sunucuda tutulur. Kayıtlara yalnızca ilgili işletmenin yetkili kullanıcıları erişebilir. Yalnızca kullanım izniniz olan kayıtları yükleyin.'],
 ]
 onMounted(async () => {
   await nextTick()

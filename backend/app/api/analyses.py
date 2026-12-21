@@ -8,19 +8,22 @@ from psycopg.rows import dict_row
 
 from app.db.analysis_lock import recover_interrupted
 from app.db.database import get_connection
-from app.auth import require_editor, require_reviewer, require_user
+from app.auth import require_editor, require_organization, require_reviewer
 from app.schemas.analysis import AnalysisCreate, AnalysisResponse, EventResponse, EventReview
 
-router = APIRouter(prefix="/api", tags=["analyses"], dependencies=[Depends(require_user)])
+router = APIRouter(prefix="/api", tags=["analyses"])
 
 
-@router.post("/analyses", response_model=AnalysisResponse, status_code=201, dependencies=[Depends(require_editor)])
-def create_analysis(payload: AnalysisCreate):
+@router.post("/analyses", response_model=AnalysisResponse, status_code=201)
+def create_analysis(payload: AnalysisCreate, user: dict = Depends(require_editor)):
     """Belirtilen video için 'queued' durumunda yeni analiz işi açar."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             # 1. Video veritabanında gerçekten var mı kontrol et
-            cur.execute("SELECT id FROM videos WHERE id = %s", (payload.video_id,))
+            cur.execute(
+                "SELECT id FROM videos WHERE id = %s AND organization_id = %s",
+                (payload.video_id, user["organization_id"]),
+            )
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Video bulunamadı.")
 
@@ -61,10 +64,21 @@ def create_analysis(payload: AnalysisCreate):
     return analysis
 
 
+def require_owned_analysis(conn, analysis_id: int, organization_id: int) -> None:
+    row = conn.execute(
+        """SELECT a.id FROM analyses a JOIN videos v ON v.id = a.video_id
+           WHERE a.id = %s AND v.organization_id = %s""",
+        (analysis_id, organization_id),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
+
+
 @router.get("/analyses/{analysis_id}", response_model=AnalysisResponse)
-def get_analysis(analysis_id: int):
+def get_analysis(analysis_id: int, user: dict = Depends(require_organization)):
     """Tek bir analiz işinin güncel durumunu döndürür."""
     with get_connection() as conn:
+        require_owned_analysis(conn, analysis_id, user["organization_id"])
         recover_interrupted(conn, analysis_id)
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -84,13 +98,11 @@ def get_analysis(analysis_id: int):
 
 
 @router.get("/analyses/{analysis_id}/events", response_model=list[EventResponse])
-def list_analysis_events(analysis_id: int):
+def list_analysis_events(analysis_id: int, user: dict = Depends(require_organization)):
     """Belirtilen analize ait tüm olayları video zamanına göre sıralı döndürür."""
     with get_connection() as conn:
+        require_owned_analysis(conn, analysis_id, user["organization_id"])
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT id FROM analyses WHERE id = %s", (analysis_id,))
-            if cur.fetchone() is None:
-                raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
 
             cur.execute(
                 """
@@ -98,22 +110,24 @@ def list_analysis_events(analysis_id: int):
                        event_type, started_at_s, ended_at_s, evidence_timestamp_s,
                        confidence, metadata, review_status, review_note, reviewed_at, created_at
                 FROM events
-                WHERE analysis_id = %s
+                WHERE analysis_id = %s AND organization_id = %s
                 ORDER BY started_at_s ASC, id ASC
                 """,
-                (analysis_id,),
+                (analysis_id, user["organization_id"]),
             )
             return cur.fetchall()
 
 
 @router.get("/analyses/{analysis_id}/frames")
-def list_analysis_frames(analysis_id: int, after_frame_index: int | None = Query(default=None, ge=-1)):
+def list_analysis_frames(
+    analysis_id: int,
+    after_frame_index: int | None = Query(default=None, ge=-1),
+    user: dict = Depends(require_organization),
+):
     """Analiz sürerken veya bitince kaydedilmiş yeni kare kutularını döndürür."""
     with get_connection() as conn:
+        require_owned_analysis(conn, analysis_id, user["organization_id"])
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT id FROM analyses WHERE id = %s", (analysis_id,))
-            if cur.fetchone() is None:
-                raise HTTPException(status_code=404, detail="Analiz bulunamadı.")
             if after_frame_index is None:
                 cur.execute(
                     """SELECT frame_index, timestamp_s, detections FROM analysis_frames
@@ -139,11 +153,11 @@ def review_event(event_id: int, payload: EventReview, user: dict = Depends(requi
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """UPDATE events SET review_status = %s, review_note = %s, reviewed_at = NOW()
-                   WHERE id = %s
+                   WHERE id = %s AND organization_id = %s
                    RETURNING id, organization_id, analysis_id, video_id, zone_id, track_id,
                              event_type, started_at_s, ended_at_s, evidence_timestamp_s,
                              confidence, metadata, review_status, review_note, reviewed_at, created_at""",
-                (payload.decision, note, event_id),
+                (payload.decision, note, event_id, user["organization_id"]),
             )
             event = cur.fetchone()
             if event is None:
@@ -153,13 +167,13 @@ def review_event(event_id: int, payload: EventReview, user: dict = Depends(requi
 
 
 @router.get("/events/{event_id}/evidence", tags=["events"])
-def get_event_evidence(event_id: int):
+def get_event_evidence(event_id: int, user: dict = Depends(require_organization)):
     """Belirtilen olayın kanıt görselini (evidence_path) dosya olarak döndürür."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
-                "SELECT evidence_path FROM events WHERE id = %s",
-                (event_id,),
+                "SELECT evidence_path FROM events WHERE id = %s AND organization_id = %s",
+                (event_id, user["organization_id"]),
             )
             event = cur.fetchone()
 
@@ -173,4 +187,4 @@ def get_event_evidence(event_id: int):
     if not evidence_file.exists():
         raise HTTPException(status_code=404, detail="Kanıt dosyası diskte bulunamadı.")
 
-    return FileResponse(path=evidence_file)
+    return FileResponse(path=evidence_file, headers={"Cache-Control": "private, no-store"})

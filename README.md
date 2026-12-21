@@ -34,8 +34,8 @@ etkileyebilir. Bu nedenle olay kayıtları insan incelemesine sunulur.
 
 Mevcut sürüm yerel ortamda kayıtlı MP4 videolarını işler. Canlı kamera
 bağlantısı, baret ihlali ve kapasite aşımı uyarıları henüz desteklenmez.
-Kullanıcı rolleri vardır ancak farklı işletmelerin verileri birbirinden
-ayrılmaz.
+Video, analiz ve olay kayıtlarına erişim işletme ve kullanıcı rolüne göre
+sınırlandırılır. Ekip yönetimi ekranı henüz yoktur.
 
 ## Yerel kurulum
 

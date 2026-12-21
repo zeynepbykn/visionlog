@@ -18,7 +18,11 @@ def main():
     parser.add_argument("--email", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--role", choices=ROLES, default="business_admin")
+    parser.add_argument("--organization-id", type=int, help="İşletme hesabı için işletme numarası (varsayılan: 1)")
     args = parser.parse_args()
+    if args.role == "platform_admin" and args.organization_id is not None:
+        parser.error("Platform yöneticisi bir işletmeye bağlanamaz.")
+    organization_id = None if args.role == "platform_admin" else (args.organization_id if args.organization_id is not None else 1)
     password = getpass.getpass("Parola: ")
     if len(password) < 12:
         parser.error("Parola en az 12 karakter olmalıdır.")
@@ -27,8 +31,8 @@ def main():
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO users (email, name, role, password_hash) VALUES (%s, %s, %s, %s)",
-                (args.email.strip().lower(), args.name.strip(), args.role, hash_password(password)),
+                "INSERT INTO users (email, name, role, password_hash, organization_id) VALUES (%s, %s, %s, %s, %s)",
+                (args.email.strip().lower(), args.name.strip(), args.role, hash_password(password), organization_id),
             )
         conn.commit()
     print("Kullanıcı oluşturuldu.")

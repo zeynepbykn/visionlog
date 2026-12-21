@@ -17,7 +17,7 @@ def test_invalid_upload_leaves_no_file(monkeypatch, tmp_path, name, content, sta
     monkeypatch.setattr(videos, "VIDEOS_DIR", tmp_path)
     monkeypatch.setattr(videos, "MAX_VIDEO_BYTES", 32)
     with pytest.raises(HTTPException) as error:
-        videos.upload_video(UploadFile(BytesIO(content), filename=name))
+        videos.upload_video(UploadFile(BytesIO(content), filename=name), {"organization_id": 1})
     assert error.value.status_code == status
     assert not list(tmp_path.iterdir())
 
@@ -30,5 +30,5 @@ def test_database_failure_removes_upload(monkeypatch, tmp_path, mp4_bytes):
     monkeypatch.setattr(videos, "VIDEOS_DIR", folder)
     monkeypatch.setattr(videos, "get_connection", unavailable)
     with pytest.raises(RuntimeError, match="offline"):
-        videos.upload_video(UploadFile(BytesIO(mp4_bytes), filename="sample.MP4"))
+        videos.upload_video(UploadFile(BytesIO(mp4_bytes), filename="sample.MP4"), {"organization_id": 1})
     assert not list(folder.iterdir())

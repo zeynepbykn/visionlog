@@ -12,7 +12,7 @@ from app.main import app
 
 @pytest.mark.parametrize("role", ["platform_admin", "business_admin", "viewer"])
 def test_only_event_reviewer_can_review(role):
-    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": role}
+    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": role, "organization_id": 1 if role != "platform_admin" else None}
     try:
         with TestClient(app) as client:
             result = client.put('/api/events/1/review', json={"decision": "confirmed", "note": ""})
@@ -27,7 +27,7 @@ def test_login_session_roles_and_logout():
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO users (email, name, role, password_hash) VALUES (%s, %s, 'viewer', %s) RETURNING id",
+                "INSERT INTO users (email, name, role, password_hash, organization_id) VALUES (%s, %s, 'viewer', %s, 1) RETURNING id",
                 (email, "Test İzleyici", hash_password(password)),
             )
             user_id = cur.fetchone()[0]

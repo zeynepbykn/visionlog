@@ -19,7 +19,7 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def existing_flow_user():
-    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": "business_admin"}
+    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": "business_admin", "organization_id": 1}
     yield
     app.dependency_overrides.pop(require_user, None)
 
@@ -52,7 +52,6 @@ class FakeTracker:
 
 def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path, mp4_bytes):
     monkeypatch.setenv("STORAGE_DIR", str(tmp_path))
-    monkeypatch.setenv("DEFAULT_ORG_ID", "1")
     uploaded = client.post(
         "/api/videos",
         files={"file": ("fake.mp4", mp4_bytes, "video/mp4")},
@@ -112,7 +111,7 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
         assert evidence.headers["content-type"] == "image/jpeg"
         assert evidence.content.startswith(b"\xff\xd8")
         # Oluşturma yetkisi yöneticide, değerlendirme yetkisi Olay İnceleyicisindedir.
-        app.dependency_overrides[require_user] = lambda: {"id": 2, "role": "event_reviewer"}
+        app.dependency_overrides[require_user] = lambda: {"id": 2, "role": "event_reviewer", "organization_id": 1}
         reviewed = client.put(
             f"/api/events/{event['id']}/review",
             json={"decision": "false_positive", "note": "Bölge sınırı kontrol edildi"},
@@ -138,7 +137,7 @@ def test_first_flow_persists_one_event_and_serves_evidence(monkeypatch, tmp_path
 def test_interrupted_worker_releases_analysis(trigger):
     with get_connection() as conn:
         video_id = conn.execute(
-            "INSERT INTO videos (filename, file_path) VALUES ('test.mp4', 'test.mp4') RETURNING id"
+            "INSERT INTO videos (organization_id, filename, file_path) VALUES (1, 'test.mp4', 'test.mp4') RETURNING id"
         ).fetchone()[0]
         zone_id = conn.execute(
             """INSERT INTO zones (video_id, name, points)

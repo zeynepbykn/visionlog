@@ -26,7 +26,7 @@ onMounted(() => window.addEventListener('hashchange', navigate))
 onBeforeUnmount(() => window.removeEventListener('hashchange', navigate))
 const checkingSession = ref(true)
 const logoutError = ref('')
-const canEdit = computed(() => ['platform_admin', 'business_admin'].includes(currentUser.value?.role))
+const canEdit = computed(() => currentUser.value?.role === 'business_admin')
 const canReview = computed(() => currentUser.value?.role === 'event_reviewer')
 const requestedAnalysisId = ref(null)
 
@@ -103,7 +103,7 @@ async function signOut() {
     <LoginScreen v-if="!currentUser && (inWorkspace || page === '#giris')" @authenticated="signedIn" />
     <LandingPage v-else-if="!inWorkspace" :logged-in="!!currentUser" />
     <main v-if="currentUser" v-show="inWorkspace" class="wrap workspace">
-      <h1>{{ canEdit ? 'Video analizi' : 'Olay inceleme' }}</h1>
+      <h1>{{ currentUser.role === 'platform_admin' ? 'Platform yönetimi' : canEdit ? 'Video analizi' : 'Olay inceleme' }}</h1>
       <p v-if="logoutError" role="alert">{{ logoutError }}</p>
       <ol v-if="canEdit" class="progress">
         <li v-for="(label, index) in ['Video yükle', 'Bölge çiz', 'Analiz et', 'Olayları incele']"
@@ -135,6 +135,9 @@ async function signOut() {
         <p v-if="analysisError" role="alert">{{ analysisError }}</p>
       </section>
 
+      <p v-else-if="currentUser.role === 'platform_admin'">
+        Video ve olay işlemleri için bir işletme hesabıyla giriş yapın.
+      </p>
       <form v-else @submit.prevent="showEvents">
         <label for="analysis-number">Analiz numarası</label>
         <input id="analysis-number" v-model.number="requestedAnalysisId" type="number" min="1" step="1" required />

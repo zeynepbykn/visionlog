@@ -86,9 +86,8 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     monkeypatch.setattr(
         runner,
         "load_video_and_zones",
-        lambda video_id, zone_id: ("ornek.mp4", [{"id": 7, "points": [[0.1, 0.1], [0.5, 0.1], [0.5, 0.9], [0.1, 0.9]]}]),
+        lambda video_id, zone_id: ("ornek.mp4", 42, [{"id": 7, "points": [[0.1, 0.1], [0.5, 0.1], [0.5, 0.9], [0.1, 0.9]]}]),
     )
-    monkeypatch.setenv("DEFAULT_ORG_ID", "1")
 
     class FakeFrameSink:
         def __call__(self, frame):
@@ -106,6 +105,7 @@ def test_run_analysis_feeds_tracker_output_to_event_sink(monkeypatch):
     )
 
     assert len(events) == 2
+    assert all(event["organization_id"] == 42 for event in events)
     assert events[0]["ended_at_s"] is None
     assert events[1]["ended_at_s"] == 3.0
     assert len(saved_frames) == 4

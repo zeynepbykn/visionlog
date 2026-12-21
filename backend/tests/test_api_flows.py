@@ -14,7 +14,7 @@ client = TestClient(app)
 @pytest.fixture(autouse=True)
 def existing_api_contract_user():
     # Bu eski sözleşme testleri API davranışını doğrular; giriş ayrı test edilir.
-    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": "business_admin"}
+    app.dependency_overrides[require_user] = lambda: {"id": 1, "role": "business_admin", "organization_id": 1}
     yield
     app.dependency_overrides.pop(require_user, None)
 

@@ -29,6 +29,12 @@ kullanıyorsanız [geçiş dosyalarından](../backend/app/db/migrations)
 yalnızca eksik olanları numara sırasıyla aynı veritabanına uygulayın.
 Yeni kurulumda bu adımı atlayın.
 
+005 geçişini uygulamadan önce API ve worker'ı durdurun ve veritabanı
+yedekleyin. Geçiş, eski tek işletmeli kurulumun video ve işletme hesaplarını
+`Yerel işletme` kaydına bağlar. Başka işletme kimliği veya etkin analiz
+varsa değişiklik yapmadan durur. Geçişten sonra API ve worker'ı yeniden
+başlatın.
+
 `backend/.env` yoksa [örnek ayarları](../backend/.env.example) aynı
 klasöre `.env` adıyla kopyalayın. `DATABASE_URL` değerini yerel bağlantı
 bilgilerinizle güncelleyin. `.env` dosyasını paylaşmayın.

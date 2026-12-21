@@ -23,9 +23,9 @@ kuralları proje kapsamında kalır; ilk bütünleşik deneme yasak bölge olay�
 - Kişinin bölge noktası, normalize kutusunun alt orta noktasıdır.
 - Ders prototipinde aynı anda tek analiz çalışması hedeflenir; ikinci başlatma
   isteği HTTP 409 ile reddedilir. Kodla doğrulanana kadar tamamlanmış sayılmaz.
-- Kullanıcı girişi ve temel rol denetimi yerel prototipte vardır. İşletme bazında
-  veri ayrımı henüz uygulanmadığı için API yalnızca yerel, kontrollü denemede
-  kullanılır; geliştirme ortamındaki varsayılan işletme gerçek veri ayrımı değildir.
+- API, işletmeyi oturumdaki kullanıcıdan alır. Bölgeler ve analizler videonun
+  işletmesine bağlıdır. Olay ve kanıt erişimi de aynı işletmeyle sınırlıdır.
+  Platform yöneticisi işletme kaynaklarına erişemez.
 
 ## Takip → bölge hesabı: hedef kare verisi
 

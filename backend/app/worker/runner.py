@@ -4,7 +4,6 @@ import argparse
 from collections.abc import Iterator
 from contextlib import contextmanager
 import logging
-import os
 import time
 import uuid
 from pathlib import Path
@@ -47,10 +46,10 @@ def claim_queued_analysis(analysis_id: int | None = None) -> Iterator[dict[str, 
         yield analysis
 
 
-def load_video_and_zones(video_id: int, zone_id: int | None) -> tuple[str, list[dict[str, Any]]]:
+def load_video_and_zones(video_id: int, zone_id: int | None) -> tuple[str, int, list[dict[str, Any]]]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT file_path FROM videos WHERE id = %s", (video_id,))
+            cur.execute("SELECT file_path, organization_id FROM videos WHERE id = %s", (video_id,))
             video = cur.fetchone()
             if video is None:
                 raise ValueError("Analizin videosu bulunamadı")
@@ -58,7 +57,7 @@ def load_video_and_zones(video_id: int, zone_id: int | None) -> tuple[str, list[
             zones = cur.fetchall()
     if not zones:
         raise ValueError("Seçilen bölge bulunamadı")
-    return video["file_path"], zones
+    return video["file_path"], video["organization_id"], zones
 
 
 def update_analysis_status(analysis_id: int, status: str, error_message: str | None = None) -> None:
@@ -177,8 +176,7 @@ class FrameSink:
 
 
 def run_analysis(analysis: dict[str, int], tracker_factory: Any = None, on_event: Any = None) -> None:
-    video_path, zones = load_video_and_zones(analysis["video_id"], analysis["zone_id"])
-    organization_id = int(os.getenv("DEFAULT_ORG_ID", "1"))
+    video_path, organization_id, zones = load_video_and_zones(analysis["video_id"], analysis["zone_id"])
     if tracker_factory is None:
         from app.vision.person_tracker import PersonTracker
 

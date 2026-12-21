@@ -9,10 +9,10 @@ from psycopg.rows import dict_row
 
 from app.config import get_storage_dir
 from app.db.database import get_connection
-from app.auth import require_editor, require_user
+from app.auth import require_editor, require_organization
 from app.schemas.video import VideoResponse
 
-router = APIRouter(prefix="/api/videos", tags=["videos"], dependencies=[Depends(require_user)])
+router = APIRouter(prefix="/api/videos", tags=["videos"])
 
 # API ve worker aynı depolama dizinini kullanır.
 STORAGE_DIR = get_storage_dir()
@@ -38,8 +38,8 @@ def validate_video(path: Path) -> None:
         capture.release()
 
 
-@router.post("", response_model=VideoResponse, status_code=201, dependencies=[Depends(require_editor)])
-def upload_video(file: UploadFile = File(...)):
+@router.post("", response_model=VideoResponse, status_code=201)
+def upload_video(file: UploadFile = File(...), user: dict = Depends(require_editor)):
     """Yeni video yükler, storage/videos/ klasörüne kaydeder ve DB'ye yazar."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="Dosya adı boş olamaz.")
@@ -63,11 +63,11 @@ def upload_video(file: UploadFile = File(...)):
             with conn.cursor(row_factory=dict_row) as cur:
                 cur.execute(
                     """
-                    INSERT INTO videos (filename, file_path, status)
-                    VALUES (%s, %s, 'uploaded')
+                    INSERT INTO videos (organization_id, filename, file_path, status)
+                    VALUES (%s, %s, %s, 'uploaded')
                     RETURNING id, filename, status, created_at
                     """,
-                    (file.filename, str(saved_path)),
+                    (user["organization_id"], file.filename, str(saved_path)),
                 )
                 video = cur.fetchone()
             conn.commit()
@@ -79,22 +79,24 @@ def upload_video(file: UploadFile = File(...)):
 
 
 @router.get("", response_model=list[VideoResponse])
-def list_videos():
-    """Yüklenen tüm videoları en yeniden eskiye doğru listeler."""
+def list_videos(user: dict = Depends(require_organization)):
+    """İşletmenin videolarını en yeniden eskiye doğru listeler."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
                 SELECT id, filename, status, created_at
                 FROM videos
+                WHERE organization_id = %s
                 ORDER BY created_at DESC
-                """
+                """,
+                (user["organization_id"],)
             )
             return cur.fetchall()
 
 
 @router.get("/{video_id}", response_model=VideoResponse)
-def get_video(video_id: int):
+def get_video(video_id: int, user: dict = Depends(require_organization)):
     """Tek bir videonun veritabanı bilgilerini döndürür."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
@@ -102,9 +104,9 @@ def get_video(video_id: int):
                 """
                 SELECT id, filename, status, created_at
                 FROM videos
-                WHERE id = %s
+                WHERE id = %s AND organization_id = %s
                 """,
-                (video_id,),
+                (video_id, user["organization_id"]),
             )
             video = cur.fetchone()
 
@@ -115,13 +117,13 @@ def get_video(video_id: int):
 
 
 @router.get("/{video_id}/preview")
-def get_video_preview(video_id: int):
+def get_video_preview(video_id: int, user: dict = Depends(require_organization)):
     """Videonun önizleme görselini (preview_path) dosya olarak döndürür."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
-                "SELECT preview_path FROM videos WHERE id = %s",
-                (video_id,),
+                "SELECT preview_path FROM videos WHERE id = %s AND organization_id = %s",
+                (video_id, user["organization_id"]),
             )
             video = cur.fetchone()
 
@@ -135,4 +137,4 @@ def get_video_preview(video_id: int):
     if not preview_file.exists():
         raise HTTPException(status_code=404, detail="Önizleme dosyası diskte bulunamadı.")
 
-    return FileResponse(path=preview_file)
+    return FileResponse(path=preview_file, headers={"Cache-Control": "private, no-store"})
