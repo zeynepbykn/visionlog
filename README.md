@@ -37,15 +37,14 @@ entegrasyon işleri kod yazmadan önce okunmalıdır.
 | `docs/` | Görev takibi, ortak kararlar, veri ve deneme kayıtları — tüm ekip |
 
 Kod yazmadan önce: [veri sözleşmesi](docs/contracts.md) →
-[Git çalışma düzeni](CONTRIBUTING.md) → [Windows kurulumu](docs/setup.md) →
-[güncel görevler](docs/tasks.md).
+[Git çalışma düzeni](CONTRIBUTING.md) → [Windows kurulumu](docs/setup.md).
 
 ## Ders teslimleri
 
 Fizibilite raporu teslim edilmiştir. İsterler Raporu 24 Kasım–2 Aralık,
 TEYDEB öneri dosyası 15–16 Aralık, sunum ve final raporu 22–30 Aralık 2026
-takvimindedir. Haftalık geliştirme adımları [görev listesinde](docs/tasks.md)
-tutulur.
+takvimindedir. Önceki haftaların geliştirme adımları
+[görev arşivinde](docs/archive/tasks.md) yer alır.
 
 Video dosyaları, veri kümeleri, model ağırlıkları ve gerçek şifreler Git'e eklenmez.
 

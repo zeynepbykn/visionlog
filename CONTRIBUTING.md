@@ -1,7 +1,7 @@
 # Ekip çalışma düzeni
 
-Görevler ve ortak kararlar `docs/tasks.md` ile ilgili `docs/` notlarında takip
-edilir. Veri alanlarının adları, koordinat ve zaman birimleri ile API istekleri
+Geçmiş görevler [görev arşivinde](docs/archive/tasks.md) yer alır.
+Veri alanlarının adları, koordinat ve zaman birimleri ile API istekleri
 `docs/contracts.md` içindedir; yeni modül yazmadan önce bu dosya okunur.
 Genel ilerleme ve modüllerin bağlantıları haftada bir toplantıda değerlendirilir.
 Bu projede görev takibi için GitHub Issues kullanılmaz.
