@@ -167,14 +167,14 @@ watch(
           <dd>{{ decision === 'confirmed' ? 'Doğrulandı' : decision === 'false_positive' ? 'Yanlış Alarm' : 'Henüz değerlendirilmedi' }}</dd>
         </dl>
 
-        <div class="review-section">
+        <div v-if="canReview" class="review-section">
           <p class="caption">Olayı inceleyen görevli, görüntüye göre gerçek bir kural ihlali varsa “Doğrulandı”, tespit hatalıysa “Yanlış Alarm” seçer.</p>
           <label for="review-note">İnceleme notu (isteğe bağlı)</label>
           <textarea
             id="review-note"
             v-model="note"
             rows="3"
-            :disabled="savingReview || !canReview"
+            :disabled="savingReview"
             maxlength="1000"
             placeholder="Kısa değerlendirme notu..."
           />
@@ -182,14 +182,14 @@ watch(
           <div class="review-actions">
             <button
               type="button"
-              :disabled="savingReview || !canReview"
+              :disabled="savingReview"
               @click="submitDecision('confirmed')"
             >
               Doğrulandı
             </button>
             <button
               type="button"
-              :disabled="savingReview || !canReview"
+              :disabled="savingReview"
               @click="submitDecision('false_positive')"
             >
               Yanlış Alarm
@@ -197,9 +197,8 @@ watch(
           </div>
 
           <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
-          <p v-if="!canReview" class="caption">Bu hesap olay değerlendiremez.</p>
-          <p v-else class="caption">Değerlendirme yerel veritabanına kaydedilir.</p>
         </div>
+        <p v-else-if="event.review_note">İnceleme notu: {{ event.review_note }}</p>
       </div>
     </div>
   </section>
