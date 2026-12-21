@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useActiveAnalysis } from './composables/useActiveAnalysis.js'
 import { useAnalysis } from './composables/useAnalysis.js'
 import { getCurrentUser, logout } from './services/authApi.js'
@@ -9,6 +9,7 @@ import TeamAccess from './components/TeamAccess.vue'
 import LoginScreen from './components/LoginScreen.vue'
 import ZoneRuleSettings from './components/ZoneRuleSettings.vue'
 import { ruleLabels } from './utils/ruleLabels.js'
+import { getEvidenceTime } from './utils/eventTime.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
 import EventEvidencePanel from './components/EventEvidencePanel.vue'
@@ -41,6 +42,7 @@ const showHistory = computed(() => hasHistory.value && (inHistory.value || (inWo
 const accountHome = computed(() => hasHistory.value && !canEdit.value ? '#gecmis' : '#panel')
 
 const selectedEvent = ref(null)
+const evidencePanel = ref(null)
 const {
   activeAnalysis, activeError, stopError, stopNotice, stopping, refreshActive, stopActiveAnalysis,
 } = useActiveAnalysis(canEdit)
@@ -63,6 +65,17 @@ const stage = computed(() => {
   if (savedZoneId.value) return 2
   return uploadedVideoId.value ? 1 : 0
 })
+
+const archiveStatus = computed(() => ['completed', 'failed', 'cancelled'].includes(analysisStatus.value)
+  ? analysisStatus.value : null)
+
+async function inspectEvent(event) {
+  const time = getEvidenceTime(event)
+  if (time !== null) videoZoneSetup.value?.seekToEvidence(time)
+  selectedEvent.value = event
+  await nextTick()
+  evidencePanel.value?.reveal()
+}
 
 const statusLabels = {
   queued: 'Sırada',
@@ -120,7 +133,7 @@ async function signOut() {
       <p>Bu ekranı yalnızca işletme yöneticileri kullanabilir.</p>
       <a href="#panel">Panele dön</a>
     </main>
-    <AnalysisHistory v-if="showHistory" :can-review="canReview" />
+    <AnalysisHistory v-if="showHistory" :can-review="canReview" :can-play-video="canEdit" />
     <main v-else-if="currentUser && inHistory" class="wrap workspace">
       <h1>Analiz geçmişi</h1>
       <p>Bu ekranı görüntülemek için bir işletme hesabıyla giriş yapın.</p>
@@ -210,12 +223,16 @@ async function signOut() {
         :analysis-id="analysisId"
         :selected-event-id="selectedEvent?.id"
         :refresh-token="eventsRefreshToken"
-        :visible-until-s="analysisStatus === 'cancelled' ? Infinity : playbackTimeS"
-        :archive-status="analysisStatus === 'cancelled' ? analysisStatus : null"
+        :visible-until-s="archiveStatus ? Infinity : playbackTimeS"
+        :archive-status="archiveStatus"
+        :video-duration="videoZoneSetup?.duration ?? 0"
+        :playback-time="playbackTimeS"
+        :timeline-until="archiveStatus ? Infinity : (videoZoneSetup?.processedUntil ?? -1)"
         @select-event="selectedEvent = $event"
+        @inspect-event="inspectEvent"
       />
-      <EventEvidencePanel v-if="selectedEvent" :event="selectedEvent" :can-review="canReview"
-        :archive-status="analysisStatus === 'cancelled' ? analysisStatus : null" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
+      <EventEvidencePanel v-if="selectedEvent" ref="evidencePanel" :event="selectedEvent" :can-review="canReview"
+        :archive-status="archiveStatus" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
     </main>
   </template>
 </template>

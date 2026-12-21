@@ -12,6 +12,7 @@ const videoUrl = ref('')
 const videoElement = ref(null)
 const videoName = ref('')
 const videoReady = ref(false)
+const duration = ref(0)
 const selectedFile = ref(null)
 const uploadedVideoId = defineModel('videoId', { required: true })
 const savedZoneId = defineModel('zoneId', { required: true })
@@ -25,7 +26,7 @@ const drawing = ref(true)
 const message = ref('')
 
 const {
-  analysisFrames, activeDetections, resetPlayback, onPlaybackProgress,
+  analysisFrames, activeDetections, processedUntil, seekToEvidence, resetPlayback, onPlaybackProgress,
   onVideoPause, onVideoPlay, startProgressivePlayback, appendAnalysisFrames,
   finishProgressivePlayback,
 } = useProgressivePlayback({
@@ -95,6 +96,7 @@ function openPreview(url, name, { file = null, videoId = null } = {}) {
   videoUrl.value = url
   videoName.value = name
   videoReady.value = false
+  duration.value = 0
   selectedFile.value = file
   uploadedVideoId.value = videoId
   savedZoneId.value = null
@@ -223,7 +225,7 @@ function changeShape(event) {
   clearPoints()
 }
 
-defineExpose({ startProgressivePlayback, appendAnalysisFrames, finishProgressivePlayback })
+defineExpose({ duration, processedUntil, seekToEvidence, startProgressivePlayback, appendAnalysisFrames, finishProgressivePlayback })
 
 onBeforeUnmount(releasePreview)
 </script>
@@ -282,12 +284,13 @@ onBeforeUnmount(releasePreview)
           muted
           controls
           playsinline
+          @loadedmetadata="duration = $event.target.duration"
           @loadeddata="videoReady = true"
           @timeupdate="onPlaybackProgress"
           @seeked="onPlaybackProgress"
           @pause="onVideoPause"
           @play="onVideoPlay"
-          @error="videoReady = false; message = 'Video önizlemesi açılamadı.'"
+          @error="videoReady = false; duration = 0; message = 'Video önizlemesi açılamadı.'"
         />
         <svg
           class="zone-layer"

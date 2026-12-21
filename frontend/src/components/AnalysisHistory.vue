@@ -3,9 +3,10 @@ import { nextTick, onMounted, ref } from 'vue'
 import EventList from './EventList.vue'
 import EventEvidencePanel from './EventEvidencePanel.vue'
 import { ruleLabels } from '../utils/ruleLabels.js'
-import { listAnalysisHistory } from '../services/api.js'
+import { getVideoContentUrl, listAnalysisHistory } from '../services/api.js'
+import { getEvidenceTime } from '../utils/eventTime.js'
 
-defineProps({ canReview: Boolean })
+const props = defineProps({ canReview: Boolean, canPlayVideo: Boolean })
 
 const statusLabels = { completed: 'Tamamlandı', failed: 'Başarısız', cancelled: 'Durduruldu' }
 const dateFormatter = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
@@ -18,6 +19,43 @@ const selectedEvent = ref(null)
 const refreshToken = ref(0)
 const pageTitle = ref(null)
 const detailTitle = ref(null)
+const video = ref(null)
+const duration = ref(0)
+const playbackTime = ref(0)
+const videoError = ref('')
+const evidencePanel = ref(null)
+let pendingSeek = null
+
+function resetPlayer() {
+  duration.value = 0
+  playbackTime.value = 0
+  videoError.value = ''
+  pendingSeek = null
+}
+
+function seekVideo(time) {
+  if (!props.canPlayVideo || time === null) return
+  if (!video.value || !Number.isFinite(video.value.duration)) {
+    pendingSeek = time
+    return
+  }
+  video.value.pause()
+  video.value.currentTime = Math.min(time, video.value.duration)
+  playbackTime.value = video.value.currentTime
+  pendingSeek = null
+}
+
+function readVideoMetadata() {
+  duration.value = video.value?.duration ?? 0
+  if (pendingSeek !== null) seekVideo(pendingSeek)
+}
+
+async function inspectEvent(event) {
+  seekVideo(getEvidenceTime(event))
+  selectedEvent.value = event
+  await nextTick()
+  evidencePanel.value?.reveal()
+}
 
 async function loadHistory(append = false) {
   if (loading.value) return
@@ -37,6 +75,7 @@ async function loadHistory(append = false) {
 onMounted(() => loadHistory())
 
 async function openAnalysis(analysis) {
+  resetPlayer()
   selectedEvent.value = null
   selectedAnalysis.value = analysis
   await nextTick()
@@ -44,6 +83,7 @@ async function openAnalysis(analysis) {
 }
 
 async function backToHistory() {
+  resetPlayer()
   selectedAnalysis.value = null
   selectedEvent.value = null
   await nextTick()
@@ -93,15 +133,26 @@ function applyReview(event) {
       <p>{{ selectedAnalysis.zone_name || 'Bölge bilgisi yok' }} · {{ ruleLabels[selectedAnalysis.rule_type] }} ·
         {{ dateFormatter.format(new Date(selectedAnalysis.created_at)) }} ·
         {{ statusLabels[selectedAnalysis.status] }}</p>
+      <div v-if="canPlayVideo" class="history-player">
+        <video v-if="!videoError" ref="video" :src="getVideoContentUrl(selectedAnalysis.video_id)"
+          aria-label="Analiz videosu" controls playsinline preload="metadata"
+          @loadedmetadata="readVideoMetadata"
+          @timeupdate="playbackTime = $event.target.currentTime"
+          @error="videoError = 'Video açılamadı. Olayları ve kanıt karelerini inceleyebilirsiniz.'; duration = 0" />
+        <p v-else role="status">{{ videoError }}</p>
+      </div>
       <EventList
         :analysis-id="selectedAnalysis.id"
         :selected-event-id="selectedEvent?.id"
         :refresh-token="refreshToken"
         :visible-until-s="Infinity"
         :archive-status="selectedAnalysis.status"
+        :video-duration="canPlayVideo ? duration : 0"
+        :playback-time="playbackTime"
         @select-event="selectedEvent = $event"
+        @inspect-event="inspectEvent"
       />
-      <EventEvidencePanel v-if="selectedEvent" :event="selectedEvent" :can-review="canReview"
+      <EventEvidencePanel v-if="selectedEvent" ref="evidencePanel" :event="selectedEvent" :can-review="canReview"
         :archive-status="selectedAnalysis.status" @review-event="applyReview" />
     </template>
   </main>
@@ -126,6 +177,8 @@ function applyReview(event) {
 .history-state[data-status="failed"] { color: #a3223b; }
 .more { margin-top: 16px; }
 .history-back { margin-bottom: 20px; }
+.history-player { max-width: 900px; margin: 18px auto; }
+.history-player video { display: block; width: 100%; border-radius: 6px; background: var(--navy); }
 .history > section:first-of-type { background: white; border: 1px solid var(--line); padding: clamp(12px, 2vw, 24px); }
 @media (max-width: 680px) {
   .history-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }

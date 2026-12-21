@@ -16,7 +16,14 @@ const emit = defineEmits(['review-event'])
 const titleId = useId()
 const reviewNoteId = useId()
 
+const panel = ref(null)
 const imageError = ref(false)
+
+function reveal() {
+  panel.value?.scrollIntoView({ block: 'nearest' })
+}
+
+defineExpose({ reveal })
 const decision = ref('')
 const note = ref('')
 const statusMessage = ref('')
@@ -91,7 +98,7 @@ watch(
 </script>
 
 <template>
-  <section :aria-labelledby="titleId" class="evidence-panel">
+  <section ref="panel" :aria-labelledby="titleId" class="evidence-panel">
     <h2 :id="titleId">Olay ve Kanıt İnceleme</h2>
 
     <p v-if="!event" role="status">İncelemek için listeden bir olay seçin.</p>

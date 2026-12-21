@@ -25,7 +25,7 @@ def list_analysis_history(
 ):
     """İşletmenin sona ermiş analizlerini en yeni işten başlayarak sayfalar."""
     query = """
-        SELECT a.id, v.filename AS video_name, z.name AS zone_name, a.rule_type, a.status, a.created_at
+        SELECT a.id, a.video_id, v.filename AS video_name, z.name AS zone_name, a.rule_type, a.status, a.created_at
         FROM analyses a
         JOIN videos v ON v.id = a.video_id
         LEFT JOIN zones z ON z.id = a.zone_id AND z.video_id = v.id

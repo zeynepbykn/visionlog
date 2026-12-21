@@ -1,5 +1,7 @@
 <script setup>
 import { computed, ref, useId, watch } from 'vue'
+import EventTimeline from './EventTimeline.vue'
+import { getEvidenceTime } from '../utils/eventTime.js'
 import { fetchAnalysisEvents } from '../services/eventsApi'
 
 const props = defineProps({
@@ -16,13 +18,16 @@ const props = defineProps({
     default: 0,
   },
   archiveStatus: { type: String, default: null },
+  videoDuration: { type: Number, default: 0 },
+  playbackTime: { type: Number, default: 0 },
+  timelineUntil: { type: Number, default: Infinity },
   visibleUntilS: {
     type: Number,
     default: 0,
   },
 })
 
-const emit = defineEmits(['select-event'])
+const emit = defineEmits(['select-event', 'inspect-event'])
 const titleId = useId()
 const filterId = useId()
 const openEventLabel = computed(() => {
@@ -49,12 +54,17 @@ const availableTypes = computed(() => {
 
 const filteredEvents = computed(() => {
   return events.value.filter((item) => {
-    const eventTime = Number(item.evidence_timestamp_s ?? item.started_at_s)
-    return Number.isFinite(eventTime)
+    const eventTime = getEvidenceTime(item)
+    return eventTime !== null
       && eventTime <= props.visibleUntilS + 0.05
       && (selectedType.value === 'all' || item.event_type === selectedType.value)
   })
 })
+
+const timelineEvents = computed(() => events.value.filter(item => {
+  const time = getEvidenceTime(item)
+  return time !== null && time <= props.timelineUntil && time <= props.videoDuration
+}))
 
 const selectedEvent = computed(() =>
   filteredEvents.value.find(item => item.id === props.selectedEventId) ?? null
@@ -126,6 +136,14 @@ watch(() => props.refreshToken, () => loadEvents(true))
       </div>
     </div>
 
+    <EventTimeline v-if="videoDuration > 0 && Number.isFinite(videoDuration)"
+      :key="analysisId"
+      :events="timelineEvents"
+      :duration="videoDuration"
+      :current-time="playbackTime"
+      :selected-event-id="selectedEventId"
+      @inspect-event="emit('inspect-event', $event)"
+    />
     <p v-if="!analysisId" role="status">Olayları görüntülemek için bir analiz seçin.</p>
     <p v-else-if="loading" role="status">Olaylar yükleniyor...</p>
     <div v-else-if="errorMessage" role="status" class="error-box">
@@ -168,7 +186,7 @@ watch(() => props.refreshToken, () => loadEvents(true))
           </td>
           <td>{{ item.review_status === 'confirmed' ? 'Doğrulandı' : item.review_status === 'false_positive' ? 'Yanlış Alarm' : 'Bekliyor' }}</td>
           <td>
-            <button type="button" @click="emit('select-event', item)">
+            <button type="button" @click="emit('inspect-event', item)">
               İncele
             </button>
           </td>

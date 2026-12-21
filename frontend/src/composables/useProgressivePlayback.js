@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 export function useProgressivePlayback({ videoElement, drawing, message, onTime }) {
   const analysisFrames = ref([])
@@ -57,6 +57,19 @@ export function useProgressivePlayback({ videoElement, drawing, message, onTime 
 
   function latestFrameTime() {
     return analysisFrames.value.at(-1)?.timestamp_s ?? -1
+  }
+
+  const processedUntil = computed(latestFrameTime)
+
+  function seekToEvidence(time) {
+    const video = videoElement.value
+    if (!video || !Number.isFinite(video.duration) || !Number.isFinite(time)) return
+    userPaused = true
+    waitingForAnalysis.value = false
+    drawing.value = false
+    pauseVideo()
+    video.currentTime = Math.max(0, Math.min(video.duration, time))
+    onPlaybackProgress()
   }
 
   function pauseVideo() {
@@ -143,6 +156,8 @@ export function useProgressivePlayback({ videoElement, drawing, message, onTime 
   return {
     analysisFrames,
     activeDetections,
+    processedUntil,
+    seekToEvidence,
     resetPlayback,
     onPlaybackProgress,
     onVideoPause,

@@ -38,6 +38,7 @@ class ActiveAnalysisResponse(AnalysisResponse):
 
 class AnalysisHistoryItem(BaseModel):
     id: int
+    video_id: int
     video_name: str
     zone_name: str | None
     rule_type: RuleType
