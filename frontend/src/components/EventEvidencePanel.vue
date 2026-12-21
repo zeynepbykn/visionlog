@@ -53,11 +53,22 @@ async function submitDecision(nextDecision) {
 
 watch(
   () => props.event,
-  async (event, previous) => {
-    imageError.value = false
+  (event, previous) => {
     decision.value = event?.review_status || ''
-    note.value = event?.review_note || ''
-    if (event?.id !== previous?.id) statusMessage.value = ''
+    // Liste yenilenirken kullanıcının henüz kaydetmediği notu koru.
+    if (event?.id !== previous?.id || note.value === (previous?.review_note || '')) {
+      note.value = event?.review_note || ''
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.event?.id,
+  async () => {
+    const event = props.event
+    imageError.value = false
+    statusMessage.value = ''
     zone.value = null
     zoneError.value = ''
     if (!event?.video_id || !event?.zone_id) return

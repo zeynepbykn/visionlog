@@ -48,6 +48,14 @@ const filteredEvents = computed(() => {
   })
 })
 
+const selectedEvent = computed(() =>
+  filteredEvents.value.find(item => item.id === props.selectedEventId) ?? null
+)
+
+watch(selectedEvent, (event) => {
+  if (props.selectedEventId !== null) emit('select-event', event)
+})
+
 function formatEventType(type) {
   return EVENT_TYPE_LABELS[type] || type || '-'
 }
@@ -85,6 +93,7 @@ async function loadEvents(silent = false) {
 
 watch(() => props.analysisId, () => {
   events.value = []
+  selectedType.value = 'all'
   errorMessage.value = ''
   loadEvents()
 }, { immediate: true })
