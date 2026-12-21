@@ -3,12 +3,16 @@ import { nextTick, onMounted, ref } from 'vue'
 import EventList from './EventList.vue'
 import EventEvidencePanel from './EventEvidencePanel.vue'
 import { ruleLabels } from '../utils/ruleLabels.js'
-import { getVideoContentUrl, listAnalysisHistory } from '../services/api.js'
+import { getAnalysis, getVideoContentUrl, listAnalysisHistory } from '../services/api.js'
 import { getEvidenceTime } from '../utils/eventTime.js'
 
-const props = defineProps({ canReview: Boolean, canPlayVideo: Boolean })
+const props = defineProps({
+  canReview: Boolean, canPlayVideo: Boolean,
+  initialAnalysisId: { type: Number, default: null },
+  initialEventId: { type: Number, default: null },
+})
 
-const statusLabels = { completed: 'Tamamlandı', failed: 'Başarısız', cancelled: 'Durduruldu' }
+const statusLabels = { queued: 'Sırada', running: 'Çalışıyor', completed: 'Tamamlandı', failed: 'Başarısız', cancelled: 'Durduruldu' }
 const dateFormatter = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
 const entries = ref([])
 const nextBeforeId = ref(null)
@@ -16,6 +20,8 @@ const loading = ref(false)
 const error = ref('')
 const selectedAnalysis = ref(null)
 const selectedEvent = ref(null)
+const requestedEvent = ref(props.initialEventId)
+const eventNotice = ref('')
 const refreshToken = ref(0)
 const pageTitle = ref(null)
 const detailTitle = ref(null)
@@ -52,6 +58,8 @@ function readVideoMetadata() {
 
 async function inspectEvent(event) {
   seekVideo(getEvidenceTime(event))
+  eventNotice.value = ''
+  requestedEvent.value = null
   selectedEvent.value = event
   await nextTick()
   evidencePanel.value?.reveal()
@@ -72,7 +80,20 @@ async function loadHistory(append = false) {
   }
 }
 
-onMounted(() => loadHistory())
+onMounted(async () => {
+  if (props.initialAnalysisId === null) {
+    await loadHistory()
+    return
+  }
+  loading.value = true
+  try {
+    await openAnalysis(await getAnalysis(props.initialAnalysisId))
+  } catch (cause) {
+    error.value = cause.message
+  } finally {
+    loading.value = false
+  }
+})
 
 async function openAnalysis(analysis) {
   resetPlayer()
@@ -83,6 +104,10 @@ async function openAnalysis(analysis) {
 }
 
 async function backToHistory() {
+  if (props.initialAnalysisId !== null) {
+    window.location.hash = 'gecmis'
+    return
+  }
   resetPlayer()
   selectedAnalysis.value = null
   selectedEvent.value = null
@@ -104,9 +129,10 @@ function applyReview(event) {
           <h1 ref="pageTitle" tabindex="-1">Analiz geçmişi</h1>
           <p>İşletmenizde sona eren analizleri açıp olayları ve kanıt karelerini inceleyin.</p>
         </div>
-        <button type="button" class="btn outline" :disabled="loading" @click="loadHistory()">
+        <button v-if="initialAnalysisId === null" type="button" class="btn outline" :disabled="loading" @click="loadHistory()">
           Listeyi yenile
         </button>
+        <a v-else class="btn outline" href="#gecmis">Geçmiş listesini aç</a>
       </header>
       <p v-if="loading" role="status">Analizler yükleniyor…</p>
       <p v-if="error" role="alert">{{ error }}</p>
@@ -141,19 +167,22 @@ function applyReview(event) {
           @error="videoError = 'Video açılamadı. Olayları ve kanıt karelerini inceleyebilirsiniz.'; duration = 0" />
         <p v-else role="status">{{ videoError }}</p>
       </div>
+      <p v-if="eventNotice" role="status">{{ eventNotice }}</p>
       <EventList
         :analysis-id="selectedAnalysis.id"
+        :requested-event-id="requestedEvent"
+        @missing-requested-event="eventNotice = 'Bağlantıdaki olay bu analizde bulunamadı.'; requestedEvent = null"
         :selected-event-id="selectedEvent?.id"
         :refresh-token="refreshToken"
         :visible-until-s="Infinity"
-        :archive-status="selectedAnalysis.status"
+        :archive-status="['queued', 'running'].includes(selectedAnalysis.status) ? null : selectedAnalysis.status"
         :video-duration="canPlayVideo ? duration : 0"
         :playback-time="playbackTime"
         @select-event="selectedEvent = $event"
         @inspect-event="inspectEvent"
       />
       <EventEvidencePanel v-if="selectedEvent" ref="evidencePanel" :event="selectedEvent" :can-review="canReview"
-        :archive-status="selectedAnalysis.status" @review-event="applyReview" />
+        :archive-status="['queued', 'running'].includes(selectedAnalysis.status) ? null : selectedAnalysis.status" @review-event="applyReview" />
     </template>
   </main>
 </template>

@@ -3,6 +3,7 @@ import { cancelAnalysis, getActiveAnalysis } from '../services/api.js'
 
 export function useActiveAnalysis(canEdit) {
   const activeAnalysis = ref(null)
+  const activeReady = ref(false)
   const activeError = ref('')
   const stopError = ref('')
   const stopNotice = ref('')
@@ -18,6 +19,7 @@ export function useActiveAnalysis(canEdit) {
     try {
       const analysis = await getActiveAnalysis()
       if (request !== currentRequest) return
+      activeReady.value = true
       activeAnalysis.value = analysis
       activeError.value = ''
       if (analysis && !analysis.cancel_requested_at) stopNotice.value = ''
@@ -61,6 +63,7 @@ export function useActiveAnalysis(canEdit) {
     request++
     loading = false
     activeAnalysis.value = null
+    activeReady.value = false
     activeError.value = ''
     stopError.value = ''
     stopNotice.value = ''
@@ -75,5 +78,5 @@ export function useActiveAnalysis(canEdit) {
   }, { immediate: true })
   onBeforeUnmount(reset)
 
-  return { activeAnalysis, activeError, stopError, stopNotice, stopping, refreshActive, stopActiveAnalysis }
+  return { activeAnalysis, activeReady, activeError, stopError, stopNotice, stopping, refreshActive, stopActiveAnalysis }
 }

@@ -250,7 +250,9 @@ def test_cancel_analysis_preserves_existing_events(running, monkeypatch, tmp_pat
         result = client.get(url).json()
         assert result["status"] == "cancelled"
         assert result["finished_at"]
-        assert client.post(url + "/cancel").json() == result
+        cancelled = client.post(url + "/cancel").json()
+        # Ayrıntı sorgusu ayrıca video ve bölge adlarını döndürür.
+        assert cancelled == {key: value for key, value in result.items() if key not in {"video_name", "zone_name"}}
         assert client.get("/api/analyses/active").json() is None
         assert any(item["id"] == job_id for item in client.get("/api/analyses").json()["items"])
         if running:

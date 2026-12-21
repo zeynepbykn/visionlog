@@ -2,8 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import ZonePreview from './ZonePreview.vue'
 
-const props = defineProps({ loggedIn: Boolean })
-const destination = computed(() => props.loggedIn ? '#panel' : '#giris')
+const props = defineProps({ loggedIn: Boolean, accountHome: { type: String, default: '#panel' } })
+const destination = computed(() => props.loggedIn ? props.accountHome : '#giris')
 const active = ref(0)
 const steps = [
   ['Video seçimi', 'Kamera kaydını açın', 'MP4 dosyasını seçin. Yüklemeden önce önizlemede doğru kaydı açtığınızı kontrol edin.'],

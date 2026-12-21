@@ -11,7 +11,7 @@ from app.db.analysis_lock import recover_interrupted
 from app.db.database import get_connection
 from app.auth import require_editor, require_organization, require_reviewer
 from app.schemas.analysis import (
-    ActiveAnalysisResponse, AnalysisCreate, AnalysisHistoryPage, AnalysisResponse, EventResponse, EventReview,
+    ActiveAnalysisResponse, AnalysisCreate, AnalysisDetailResponse, AnalysisHistoryPage, AnalysisResponse, EventResponse, EventReview,
 )
 
 router = APIRouter(prefix="/api", tags=["analyses"])
@@ -165,7 +165,7 @@ def cancel_analysis(analysis_id: int, user: dict = Depends(require_editor)):
             return cur.fetchone()
 
 
-@router.get("/analyses/{analysis_id}", response_model=AnalysisResponse)
+@router.get("/analyses/{analysis_id}", response_model=AnalysisDetailResponse)
 def get_analysis(analysis_id: int, user: dict = Depends(require_organization)):
     """Tek bir analiz işinin güncel durumunu döndürür."""
     with get_connection() as conn:
@@ -174,11 +174,12 @@ def get_analysis(analysis_id: int, user: dict = Depends(require_organization)):
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, video_id, zone_id, rule_type, status, cancel_requested_at, error_message, started_at, finished_at, created_at
-                FROM analyses
-                WHERE id = %s
+                SELECT a.*, v.filename AS video_name, z.name AS zone_name
+                FROM analyses a JOIN videos v ON v.id = a.video_id
+                LEFT JOIN zones z ON z.id = a.zone_id AND z.video_id = v.id
+                WHERE a.id = %s AND v.organization_id = %s
                 """,
-                (analysis_id,),
+                (analysis_id, user["organization_id"]),
             )
             analysis = cur.fetchone()
 

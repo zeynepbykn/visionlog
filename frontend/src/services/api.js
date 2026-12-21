@@ -47,6 +47,10 @@ export function startAnalysis(videoId, zoneId, ruleType = 'restricted_entry') {
   })
 }
 
+export function getOrganizationOverview() {
+  return apiRequest('/api/overview', { signal: AbortSignal.timeout(10000) })
+}
+
 export function getActiveAnalysis() {
   return apiRequest('/api/analyses/active', { signal: AbortSignal.timeout(10000) })
 }

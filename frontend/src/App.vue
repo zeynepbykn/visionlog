@@ -4,6 +4,7 @@ import { useActiveAnalysis } from './composables/useActiveAnalysis.js'
 import { useAnalysis } from './composables/useAnalysis.js'
 import { getCurrentUser, logout } from './services/authApi.js'
 import LandingPage from './components/LandingPage.vue'
+import OrganizationOverview from './components/OrganizationOverview.vue'
 import AnalysisHistory from './components/AnalysisHistory.vue'
 import TeamAccess from './components/TeamAccess.vue'
 import LoginScreen from './components/LoginScreen.vue'
@@ -16,19 +17,27 @@ import EventEvidencePanel from './components/EventEvidencePanel.vue'
 
 const currentUser = ref(null)
 const page = ref(window.location.hash)
-const inWorkspace = computed(() => page.value === '#panel')
-const inTeam = computed(() => page.value === '#ekip')
-const inHistory = computed(() => page.value === '#gecmis')
-const inAccount = computed(() => inWorkspace.value || inTeam.value || inHistory.value)
+const route = computed(() => page.value.split('?')[0])
+const inWorkspace = computed(() => route.value === '#panel')
+const inTeam = computed(() => route.value === '#ekip')
+const inHistory = computed(() => route.value === '#gecmis')
+const inOverview = computed(() => route.value === '#ozet')
+const inAccount = computed(() => inWorkspace.value || inTeam.value || inHistory.value || inOverview.value)
+const historyQuery = computed(() => new URLSearchParams(page.value.split('?')[1] || ''))
+
+function historyId(name) {
+  const id = Number(historyQuery.value.get(name))
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
 
 function navigate() {
   page.value = window.location.hash
-  if (['', '#panel', '#ekip', '#gecmis', '#giris', '#anasayfa'].includes(page.value)) window.scrollTo(0, 0)
+  if (['', '#panel', '#ekip', '#gecmis', '#ozet', '#giris', '#anasayfa'].includes(route.value)) window.scrollTo(0, 0)
 }
 
 function signedIn(user) {
   currentUser.value = user
-  window.location.hash = ['event_reviewer', 'viewer'].includes(user.role) ? 'gecmis' : 'panel'
+  if (!inHistory.value) window.location.hash = accountHome.value
 }
 
 onMounted(() => window.addEventListener('hashchange', navigate))
@@ -39,12 +48,15 @@ const canEdit = computed(() => currentUser.value?.role === 'business_admin')
 const canReview = computed(() => currentUser.value?.role === 'event_reviewer')
 const hasHistory = computed(() => !!currentUser.value?.organization_id && currentUser.value.role !== 'platform_admin')
 const showHistory = computed(() => hasHistory.value && (inHistory.value || (inWorkspace.value && !canEdit.value)))
-const accountHome = computed(() => hasHistory.value && !canEdit.value ? '#gecmis' : '#panel')
+const accountHome = computed(() => {
+  if (canEdit.value) return '#ozet'
+  return hasHistory.value ? '#gecmis' : '#panel'
+})
 
 const selectedEvent = ref(null)
 const evidencePanel = ref(null)
 const {
-  activeAnalysis, activeError, stopError, stopNotice, stopping, refreshActive, stopActiveAnalysis,
+  activeAnalysis, activeReady, activeError, stopError, stopNotice, stopping, refreshActive, stopActiveAnalysis,
 } = useActiveAnalysis(canEdit)
 const {
   uploadedVideoId, savedZoneId, analysisId, analysisStatus, analysisError,
@@ -114,7 +126,8 @@ async function signOut() {
         <a v-if="!inAccount" href="#sorular">Sık sorulanlar</a>
         <div class="account">
           <template v-if="currentUser && inAccount">
-            <a v-if="canEdit && inHistory" class="btn outline" href="#panel">Video analizi</a>
+            <a v-if="canEdit && !inOverview" class="btn outline" href="#ozet">İşletme özeti</a>
+            <a v-if="canEdit && !inWorkspace && !inOverview" class="btn outline" href="#panel">Video analizi</a>
             <a v-if="hasHistory && !showHistory" class="btn outline" href="#gecmis">Analiz geçmişi</a>
             <a v-if="canEdit && !inTeam" class="btn outline" href="#ekip">Ekip ve Yetkiler</a>
             <span>{{ currentUser.name }}</span>
@@ -126,20 +139,28 @@ async function signOut() {
       </nav>
     </header>
     <LoginScreen v-if="!currentUser && (inAccount || page === '#giris')" @authenticated="signedIn" />
-    <LandingPage v-else-if="!inAccount" :logged-in="!!currentUser" />
+    <LandingPage v-else-if="!inAccount" :logged-in="!!currentUser" :account-home="accountHome" />
+    <OrganizationOverview v-if="canEdit && inOverview" :active-analysis="activeAnalysis"
+      :active-ready="activeReady" :active-error="activeError" @refresh-active="refreshActive" />
+    <main v-else-if="currentUser && inOverview" class="wrap workspace">
+      <h1>İşletme özeti</h1>
+      <p>Bu ekranı yalnızca işletme yöneticileri kullanabilir.</p>
+      <a :href="accountHome">Panele dön</a>
+    </main>
     <TeamAccess v-if="currentUser && inTeam && canEdit" />
     <main v-else-if="currentUser && inTeam" class="wrap workspace">
       <h1>Ekip ve Yetkiler</h1>
       <p>Bu ekranı yalnızca işletme yöneticileri kullanabilir.</p>
       <a href="#panel">Panele dön</a>
     </main>
-    <AnalysisHistory v-if="showHistory" :can-review="canReview" :can-play-video="canEdit" />
+    <AnalysisHistory v-if="showHistory" :key="page" :can-review="canReview" :can-play-video="canEdit"
+      :initial-analysis-id="historyId('analiz')" :initial-event-id="historyId('olay')" />
     <main v-else-if="currentUser && inHistory" class="wrap workspace">
       <h1>Analiz geçmişi</h1>
       <p>Bu ekranı görüntülemek için bir işletme hesabıyla giriş yapın.</p>
       <a href="#panel">Panele dön</a>
     </main>
-    <p v-if="(inTeam || inHistory || showHistory) && logoutError" class="wrap" role="alert">{{ logoutError }}</p>
+    <p v-if="(inTeam || inHistory || inOverview || showHistory) && logoutError" class="wrap" role="alert">{{ logoutError }}</p>
     <main v-if="currentUser && (canEdit || currentUser.role === 'platform_admin')" v-show="inWorkspace" class="wrap workspace">
       <h1>{{ currentUser.role === 'platform_admin' ? 'Platform yönetimi' : canEdit ? 'Video analizi' : 'Olay inceleme' }}</h1>
       <p v-if="logoutError" role="alert">{{ logoutError }}</p>

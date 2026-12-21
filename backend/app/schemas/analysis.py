@@ -32,6 +32,11 @@ class AnalysisResponse(BaseModel):
     created_at: datetime
 
 
+class AnalysisDetailResponse(AnalysisResponse):
+    video_name: str
+    zone_name: str | None
+
+
 class ActiveAnalysisResponse(AnalysisResponse):
     video_name: str
 

@@ -17,6 +17,7 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  requestedEventId: { type: Number, default: null },
   archiveStatus: { type: String, default: null },
   videoDuration: { type: Number, default: 0 },
   playbackTime: { type: Number, default: 0 },
@@ -27,7 +28,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['select-event', 'inspect-event'])
+const emit = defineEmits(['select-event', 'inspect-event', 'missing-requested-event'])
 const titleId = useId()
 const filterId = useId()
 const openEventLabel = computed(() => {
@@ -101,6 +102,11 @@ async function loadEvents(silent = false) {
     if (request !== requestSequence) return
     events.value = Array.isArray(data) ? data : []
     errorMessage.value = ''
+    if (props.requestedEventId !== null) {
+      const requested = events.value.find(event => event.id === props.requestedEventId)
+      if (requested) emit('inspect-event', requested)
+      else emit('missing-requested-event')
+    }
   } catch (error) {
     if (request !== requestSequence) return
     errorMessage.value = error instanceof Error ? error.message : 'Sunucuya erişilemedi.'

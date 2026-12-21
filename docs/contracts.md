@@ -125,6 +125,7 @@ senaryolarının uygulanmış API listesi değildir.
 | Analiz başlat | `POST /api/analyses` | JSON: `video_id`, `zone_id` ve isteğe bağlı `rule_type` (`restricted_entry` veya `capacity_exceeded`); yalnızca seçilen bölge işlenir. Eşikler analiz kaydına kopyalanır. |
 | Aktif analiz | `GET /api/analyses/active` | Yöneticinin işletmesindeki etkin analiz ve video adı |
 | Analiz durdur | `POST /api/analyses/{analysis_id}/cancel` | Sıradaki analizi durdurur veya çalışan analiz için durdurma isteği kaydeder. Olay ve kanıt kayıtları korunur. |
+| İşletme özeti | `GET /api/overview` | İşletme yöneticisine işletme adı, inceleme bekleyen olay sayısı ve listesi ile son sonuçlanan analizleri döndürür. Aktif iş ayrı uçtan takip edilir. |
 | Durum sorgula | `GET /api/analyses/{analysis_id}` | Analizin güncel durumu |
 | Olayları listele | `GET /api/analyses/{analysis_id}/events` | Analize ait olaylar |
 | Analizli video kareleri | `GET /api/analyses/{analysis_id}/frames` | Video zamanına bağlı kişi kutuları ve bölge durumu; analiz sonrası tekrar oynatma |
