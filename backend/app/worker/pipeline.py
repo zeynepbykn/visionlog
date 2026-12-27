@@ -65,6 +65,7 @@ def process_video_zones(
             {
                 "track_id": track.get("track_id"),
                 "bbox_xyxy": track["bbox_xyxy"],
+                "helmet_status": track.get("helmet_status", "unknown"),
                 "in_zone": False,
             }
             for track in frame_data["tracks"]
