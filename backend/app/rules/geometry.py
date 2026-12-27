@@ -133,7 +133,8 @@ def bbox_footpoint(bbox_xyxy: Sequence[float]) -> Point:
     return middle_x, bottom
 
 
-def _point_in_prepared_polygon(point: Point, vertices: PreparedPolygon) -> bool:
+def point_in_prepared_polygon(point: Point, vertices: PreparedPolygon) -> bool:
+    """Önceden doğrulanmış çokgenin içini ve sınırını kontrol eder."""
     """Önceden doğrulanmış köşelerde noktanın yerini hesaplar."""
     x, y = point
     inside = False
@@ -164,7 +165,21 @@ def _point_in_prepared_polygon(point: Point, vertices: PreparedPolygon) -> bool:
 def point_in_polygon(point: Sequence[float], points: Sequence[Sequence[float]]) -> bool:
     """Noktanın çokgen içinde olup olmadığını denetler; sınır içeride sayılır."""
     x, y = _point(point, "kişi noktası")
-    return _point_in_prepared_polygon((x, y), prepare_polygon(points))
+    return point_in_prepared_polygon((x, y), prepare_polygon(points))
+
+
+def polygons_intersect(first: PreparedPolygon, second: PreparedPolygon) -> bool:
+    """Doğrulanmış iki çokgenin içi veya sınırı ortaksa True döndürür."""
+    if point_in_prepared_polygon(first[0], second) or point_in_prepared_polygon(second[0], first):
+        return True
+
+    for first_index, a in enumerate(first):
+        b = first[(first_index + 1) % len(first)]
+        for second_index, c in enumerate(second):
+            d = second[(second_index + 1) % len(second)]
+            if _segments_intersect(a, b, c, d):
+                return True
+    return False
 
 
 def person_in_polygon(bbox_xyxy: Sequence[float], points: Sequence[Sequence[float]]) -> bool:
@@ -181,7 +196,7 @@ def count_people_in_polygon(
     count = 0
     #Her kutunun alt orta noktası bulunur ve bölgeye göre kontrol edilir. İçerideyse sayaç bir artar.
     for box_xyxy in boxes_xyxy:
-        if _point_in_prepared_polygon(bbox_footpoint(box_xyxy), prepared_polygon):
+        if point_in_prepared_polygon(bbox_footpoint(box_xyxy), prepared_polygon):
             count += 1
     return count
 
@@ -199,7 +214,7 @@ def build_zone_frame_result(    #analiz basında bölge hazirlanir
 
     for track in frame_data["tracks"]:  #listedeki kişiler tek tek dolaşılır
         footpoint = bbox_footpoint(track["bbox_xyxy"])  #alt orta nokta
-        in_zone = _point_in_prepared_polygon(footpoint, prepared_polygon)   #bu nokta bölgede mi
+        in_zone = point_in_prepared_polygon(footpoint, prepared_polygon)   #bu nokta bölgede mi
         track_states.append({"track_id": track["track_id"], "in_zone": in_zone})    #Kişinin track_id değeriyle in_zone sonucunu yan yana kaydeder.
         if in_zone:
             person_count += 1
