@@ -11,6 +11,7 @@ Not           : Baret modeli (Beiza) entegre edilene kadar 'helmet_status'
                 alanı sözleşme gereği geçici olarak 'unknown' döndürülür.
 =============================================================================
 """
+import os
 
 from typing import List, Dict, Any, Tuple, Callable, Optional
 import cv2
@@ -32,6 +33,9 @@ class PersonTracker:
                               Varsayılan olarak hızlı çıkarım için 'yolov8n.pt' seçilmiştir.
         """
         self.model = YOLO(model_path)
+        helmet_model_path = os.getenv("HELMET_MODEL_PATH")
+        self.helmet_model = YOLO(helmet_model_path) if helmet_model_path else None
+
 
     def process_video_frame(
         self,
@@ -41,6 +45,8 @@ class PersonTracker:
         analysis_id: int = 1
     ) -> Tuple[Dict[str, Any], Any]:
         """
+
+
         Tek bir video karesini işler ve docs/contracts.md sözleşmesindeki
         'Takip -> bölge hesabı: hedef kare verisi' zarfını üretir.
 
@@ -113,7 +119,28 @@ class PersonTracker:
                     "bbox_xyxy": normalized_bbox,
                     "helmet_status": "unknown"
                 })
+        tracks = frame_payload["tracks"]
 
+        if self.helmet_model is not None and tracks:
+            helmet_results = self.helmet_model.predict(
+                frame, classes=[0], conf=0.5, verbose=False
+            )
+
+            if helmet_results and helmet_results[0].boxes is not None:
+                for box in helmet_results[0].boxes:
+                    left, top, right, bottom = box.xyxy[0].tolist()
+                    center_x = (left + right) / (2 * width)
+                    center_y = (top + bottom) / (2 * height)
+
+                    candidates = []
+                    for track in tracks:
+                        x1, y1, x2, y2 = track["bbox_xyxy"]
+                        head_bottom = y1 + 0.35 * (y2 - y1)
+                        if x1 <= center_x <= x2 and y1 <= center_y <= head_bottom:
+                            candidates.append(track)
+
+                    if len(candidates) == 1 and candidates[0]["track_id"] is not None:
+                        candidates[0]["helmet_status"] = "helmet"
         return frame_payload, frame
 
     def analyze_video(
