@@ -26,6 +26,30 @@ function segmentsIntersect(a, b, c, d) {
   )
 }
 
+function pointInPolygon(point, points) {
+  const [x, y] = point
+  let inside = false
+  for (let index = 0; index < points.length; index += 1) {
+    const start = points[index]
+    const end = points[(index + 1) % points.length]
+    if (pointOnSegment(point, start, end)) return true
+    if ((start[1] > y) !== (end[1] > y)) {
+      const crossingX = start[0] + (y - start[1]) * (end[0] - start[0]) / (end[1] - start[1])
+      if (x < crossingX) inside = !inside
+    }
+  }
+  return inside
+}
+
+// Girdiler polygonValidationError ile ayrı ayrı doğrulanmış olmalıdır.
+export function polygonsIntersect(first, second) {
+  if (pointInPolygon(first[0], second) || pointInPolygon(second[0], first)) return true
+
+  return first.some((a, i) => second.some((c, j) =>
+    segmentsIntersect(a, first[(i + 1) % first.length], c, second[(j + 1) % second.length]),
+  ))
+}
+
 // Arayüzde erken uyarı verir; API aynı kuralları sunucuda da doğrulamalıdır.
 export function polygonValidationError(points) {
   if (!Array.isArray(points) || points.length < 3) {

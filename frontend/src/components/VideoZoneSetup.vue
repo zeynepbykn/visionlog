@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useProgressivePlayback } from '../composables/useProgressivePlayback.js'
 import VideoLibrary from './VideoLibrary.vue'
 import { createZone, getVideoContentUrl, uploadVideo } from '../services/api.js'
-import { polygonValidationError } from '../utils/polygon.js'
+import { polygonsIntersect, polygonValidationError } from '../utils/polygon.js'
 
 const props = defineProps({ analysisLocked: Boolean })
 const emit = defineEmits(['video-selected', 'zone-changed', 'playback-time'])
@@ -24,6 +24,12 @@ const maxPeople = ref('')
 const points = ref([])
 const drawing = ref(true)
 const message = ref('')
+const passageTarget = ref(null)
+const passagePoints = ref({ start: [], destination: [] })
+const passageAreas = [
+  { key: 'start', label: 'Başlangıç alanı', color: '#92400e' },
+  { key: 'destination', label: 'Varış alanı', color: '#6d28d9' },
+]
 
 const {
   analysisFrames, activeDetections, processedUntil, seekToEvidence, resetPlayback, onPlaybackProgress,
@@ -48,12 +54,68 @@ const canSaveZone = computed(() => videoReady.value && points.value.length >= 3 
   && (!capacityEnabled.value || validCapacity.value) && savedZoneId.value === null
   && !props.analysisLocked && !saving.value && !uploading.value)
 
+const activePoints = computed({
+  get: () => passageTarget.value === null ? points.value : passagePoints.value[passageTarget.value],
+  set(next) {
+    if (passageTarget.value === null) points.value = next
+    else passagePoints.value[passageTarget.value] = next
+  },
+})
+const canEditDrawing = computed(() => videoReady.value && !props.analysisLocked
+  && !saving.value && !uploading.value)
+const canDraw = computed(() => canEditDrawing.value && drawing.value
+  && (savedZoneId.value === null || passageTarget.value !== null))
+const drawingLayers = computed(() => [
+  { key: 'zone', points: points.value, color: '#0088e8', active: passageTarget.value === null },
+  ...passageAreas.map(area => ({
+    ...area,
+    points: passagePoints.value[area.key],
+    active: passageTarget.value === area.key,
+  })),
+])
+const passageError = computed(() => {
+  for (const { key, label } of passageAreas) {
+    const vertices = passagePoints.value[key]
+    if (!vertices.length) continue
+    const error = polygonValidationError(vertices)
+    if (error) return `${label} — ${error}`
+  }
+  const { start, destination } = passagePoints.value
+  if (start.length && destination.length && polygonsIntersect(start, destination)) {
+    return 'Başlangıç ve varış alanları çakışmamalı veya birbirine değmemelidir.'
+  }
+  return ''
+})
+const passageConfig = computed(() => {
+  const { start, destination } = passagePoints.value
+  if (passageTarget.value !== null || !start.length || !destination.length || passageError.value) return null
+  return { start_polygon: start, destination_polygon: destination }
+})
+
+function selectPassageArea(target) {
+  if (!canEditDrawing.value || savedZoneId.value === null) return
+  passageTarget.value = target
+  videoElement.value?.pause()
+  drawing.value = true
+}
+
+function finishPassageDrawing() {
+  passageTarget.value = null
+  drawing.value = false
+}
+
+function clearPassageAreas() {
+  finishPassageDrawing()
+  passagePoints.value = { start: [], destination: [] }
+}
+
 function newRegion() {
   if (props.analysisLocked || saving.value) return
   if (savedZoneId.value !== null) {
     resetPlayback()
     emit('zone-changed')
   }
+  passageTarget.value = null
   savedZoneId.value = null
   points.value = []
   restrictedEntry.value = false
@@ -100,6 +162,7 @@ function openPreview(url, name, { file = null, videoId = null } = {}) {
   selectedFile.value = file
   uploadedVideoId.value = videoId
   savedZoneId.value = null
+  clearPassageAreas()
   points.value = []
   restrictedEntry.value = false
   capacityEnabled.value = false
@@ -124,7 +187,7 @@ function selectSavedZone(zone) {
   capacityEnabled.value = zone.max_people !== null
   maxPeople.value = zone.max_people ?? ''
   savedZoneId.value = zone.id
-  drawing.value = false
+  finishPassageDrawing()
   message.value = 'Kayıtlı bölge seçildi. Analizi başlatabilirsiniz.'
 }
 
@@ -178,7 +241,7 @@ async function saveZone() {
 }
 
 function addPoint(event) {
-  if (props.analysisLocked || !videoReady.value || saving.value || !drawing.value || savedZoneId.value !== null) return
+  if (!canDraw.value) return
 
   const bounds = event.currentTarget.getBoundingClientRect()
   if (!bounds.width || !bounds.height) return
@@ -188,17 +251,18 @@ function addPoint(event) {
   const rawY = (event.clientY - bounds.top) / bounds.height
   const x = Number(Math.min(1, Math.max(0, rawX)).toFixed(4))
   const y = Number(Math.min(1, Math.max(0, rawY)).toFixed(4))
-  if (points.value.some(([px, py]) => px === x && py === y)) {
+  if (activePoints.value.some(([px, py]) => px === x && py === y)) {
     message.value = 'Bu köşe zaten seçildi; başka bir konum seçin.'
     return
   }
 
-  points.value = [...points.value, [x, y]]
+  activePoints.value = [...activePoints.value, [x, y]]
   message.value = ''
 }
 
 function undoPoint() {
-  points.value = points.value.slice(0, -1)
+  if (!canDraw.value) return
+  activePoints.value = activePoints.value.slice(0, -1)
   message.value = ''
 }
 
@@ -207,7 +271,10 @@ function toggleDrawing() {
   drawing.value = !drawing.value
 }
 
-defineExpose({ duration, processedUntil, seekToEvidence, startProgressivePlayback, appendAnalysisFrames, finishProgressivePlayback })
+defineExpose({
+  duration, processedUntil, seekToEvidence, startProgressivePlayback, appendAnalysisFrames,
+  finishProgressivePlayback, passageConfig,
+})
 
 onBeforeUnmount(releasePreview)
 </script>
@@ -243,7 +310,7 @@ onBeforeUnmount(releasePreview)
             :src="videoUrl"
             preload="auto"
             muted
-            :controls="!drawing || savedZoneId !== null"
+            :controls="!drawing"
             playsinline
             @loadedmetadata="duration = $event.target.duration"
             @loadeddata="videoReady = true"
@@ -255,30 +322,25 @@ onBeforeUnmount(releasePreview)
           />
           <svg
             class="zone-layer"
-            :class="{ inactive: !drawing || !videoReady || analysisLocked || savedZoneId !== null }"
+            :class="{ inactive: !canDraw }"
             viewBox="0 0 1 1"
             preserveAspectRatio="none"
             role="img"
             aria-label="Video üzerinde bölge köşeleri seçme alanı"
             @click="addPoint"
           >
-            <polygon
-              v-if="points.length >= 3"
-              :points="points.map(([x, y]) => `${x},${y}`).join(' ')"
-              fill="rgba(0, 145, 255, 0.20)"
-              stroke="#0088e8"
-              stroke-width="0.004"
-            />
-            <polyline v-else :points="points.map(([x, y]) => x + ',' + y).join(' ')" fill="none"
-              stroke="#67b5ff" stroke-width="0.004" />
-            <circle
-              v-for="([x, y], index) in points"
-              :key="index"
-              :cx="x"
-              :cy="y"
-              r="0.009"
-              fill="#0054a6"
-            />
+            <g v-for="layer in drawingLayers" :key="layer.key">
+              <polygon v-if="layer.points.length >= 3"
+                :points="layer.points.map(([x, y]) => `${x},${y}`).join(' ')"
+                :fill="layer.color" fill-opacity="0.20" :stroke="layer.color" stroke-width="0.004" />
+              <polyline v-else-if="layer.points.length"
+                :points="layer.points.map(([x, y]) => `${x},${y}`).join(' ')"
+                fill="none" :stroke="layer.color" stroke-width="0.004" />
+              <template v-if="layer.active && drawing">
+                <circle v-for="([x, y], index) in layer.points" :key="index"
+                  :cx="x" :cy="y" r="0.009" :fill="layer.color" />
+              </template>
+            </g>
             <g v-for="(person, index) in activeDetections" :key="index">
               <rect
                 :x="person.bbox_xyxy[0]"
@@ -302,12 +364,12 @@ onBeforeUnmount(releasePreview)
             </g>
           </svg>
         </div>
-        <div v-if="savedZoneId === null" class="drawing-tools">
-          <span>{{ drawing ? points.length + ' köşe' : 'Oynatma denetimleri açık' }}</span>
-          <button class="btn outline" type="button" :disabled="analysisLocked || saving || !videoReady" @click="toggleDrawing">
+        <div v-if="savedZoneId === null || passageTarget !== null" class="drawing-tools">
+          <span>{{ drawing ? activePoints.length + ' köşe' : 'Oynatma denetimleri açık' }}</span>
+          <button class="btn outline" type="button" :disabled="!canEditDrawing" @click="toggleDrawing">
             {{ drawing ? 'Video karesini seç' : 'Çizime dön' }}
           </button>
-          <button v-if="drawing" class="btn outline" type="button" :disabled="!points.length || analysisLocked || saving" @click="undoPoint">
+          <button v-if="drawing" class="btn outline" type="button" :disabled="!activePoints.length || !canDraw" @click="undoPoint">
             Son köşeyi geri al
           </button>
         </div>
@@ -343,6 +405,22 @@ onBeforeUnmount(releasePreview)
             <li v-if="restrictedEntry">Yasaklı alan</li>
             <li v-if="capacityEnabled">En fazla {{ maxPeople }} kişi</li>
           </ul>
+          <fieldset :disabled="!canEditDrawing" aria-describedby="passage-drawing-status">
+            <legend>Geçiş alanları</legend>
+            <button v-for="area in passageAreas" :key="area.key" class="btn outline" type="button"
+              :aria-pressed="passageTarget === area.key" @click="selectPassageArea(area.key)">
+              <span class="area-color" :style="{ backgroundColor: area.color }" aria-hidden="true"></span>
+              {{ area.label }} ({{ passagePoints[area.key].length }} köşe)
+            </button>
+            <button v-if="passageTarget !== null" class="btn outline" type="button" @click="finishPassageDrawing">
+              Geçiş çizimini bitir
+            </button>
+            <button v-if="passagePoints.start.length || passagePoints.destination.length" class="btn outline" type="button"
+              @click="clearPassageAreas">Geçiş alanlarını temizle</button>
+          </fieldset>
+          <p id="passage-drawing-status" role="status">
+            {{ passageError || (passageConfig ? 'Geçiş alanları çizildi.' : 'Başlangıç ve varış alanlarını ayrı ayrı çizin.') }}
+          </p>
           <slot name="analysis" />
           <button class="btn outline" type="button" :disabled="analysisLocked" @click="newRegion">Yeni bölge çiz</button>
         </template>
@@ -380,6 +458,8 @@ video { display: block; width: 100%; height: auto; }
 .zone-layout :deep(button:disabled) { background: #edf2f8; color: #63768d; border-color: var(--line); }
 .zone-config > button.outline { margin-top: 8px; }
 .saved-rules { padding-left: 1.2rem; }
+.area-color { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; }
+.zone-layout button.outline[aria-pressed="true"]:not(:disabled) { border-color: var(--accent); background: var(--tint); }
 .file-picker { position: relative; overflow: hidden; }
 .file-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }
 .file-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
