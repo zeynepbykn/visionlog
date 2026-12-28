@@ -80,8 +80,11 @@ onBeforeUnmount(() => clearInterval(timer))
     <div v-if="summary" class="overview-grid">
       <section class="overview-list" aria-labelledby="overview-pending-title">
         <header class="overview-list-heading">
-          <h2 id="overview-pending-title">İnceleme bekleyen olaylar</h2>
-          <span class="pending-count" aria-label="Toplam bekleyen olay">{{ summary.pending_count }}</span>
+          <div class="pending-heading-group">
+            <h2 id="overview-pending-title">İnceleme bekleyen olaylar</h2>
+            <span class="pending-count" aria-label="Toplam bekleyen olay">{{ summary.pending_count }}</span>
+          </div>
+          <a href="#inceleme">Kuyruğu aç →</a>
         </header>
         <p v-if="!summary.pending_events.length">İnceleme bekleyen olay yok.</p>
         <p v-if="summary.pending_count > summary.pending_events.length">
@@ -133,6 +136,7 @@ onBeforeUnmount(() => clearInterval(timer))
 .overview-list { border:1px solid var(--line); border-radius:6px; padding:16px 20px; }
 .overview-list-heading { margin-bottom:12px; }
 .overview-list h2,.overview-active h2 { font-size:1.25rem; }
+.pending-heading-group { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .pending-count { border-radius:16px; padding:3px 10px; background:var(--accent-light); color:var(--navy); font-weight:700; }
 .overview-list ul { padding:0; list-style:none; margin:0; }
 .overview-list li { min-width:0; border-top:1px solid var(--line); padding:12px 0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; align-items:center; }

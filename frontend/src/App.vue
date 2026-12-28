@@ -6,6 +6,7 @@ import { getCurrentUser, logout } from './services/authApi.js'
 import LandingPage from './components/LandingPage.vue'
 import OrganizationOverview from './components/OrganizationOverview.vue'
 import AnalysisHistory from './components/AnalysisHistory.vue'
+import ReviewQueue from './components/ReviewQueue.vue'
 import TeamAccess from './components/TeamAccess.vue'
 import LoginScreen from './components/LoginScreen.vue'
 import { ruleLabels } from './utils/ruleLabels.js'
@@ -21,8 +22,9 @@ const route = computed(() => page.value.split('?')[0])
 const inWorkspace = computed(() => route.value === '#panel')
 const inTeam = computed(() => route.value === '#ekip')
 const inHistory = computed(() => route.value === '#gecmis')
+const inReview = computed(() => route.value === '#inceleme')
 const inOverview = computed(() => route.value === '#ozet')
-const inAccount = computed(() => inWorkspace.value || inTeam.value || inHistory.value || inOverview.value)
+const inAccount = computed(() => inWorkspace.value || inTeam.value || inHistory.value || inReview.value || inOverview.value)
 const historyQuery = computed(() => new URLSearchParams(page.value.split('?')[1] || ''))
 
 function historyId(name) {
@@ -32,12 +34,12 @@ function historyId(name) {
 
 function navigate() {
   page.value = window.location.hash
-  if (['', '#panel', '#ekip', '#gecmis', '#ozet', '#giris', '#anasayfa'].includes(route.value)) window.scrollTo(0, 0)
+  if (['', '#panel', '#ekip', '#gecmis', '#inceleme', '#ozet', '#giris', '#anasayfa'].includes(route.value)) window.scrollTo(0, 0)
 }
 
 function signedIn(user) {
   currentUser.value = user
-  if (!inHistory.value) window.location.hash = accountHome.value
+  if (!inHistory.value && !inReview.value) window.location.hash = accountHome.value
 }
 
 onMounted(() => window.addEventListener('hashchange', navigate))
@@ -50,6 +52,7 @@ const hasHistory = computed(() => !!currentUser.value?.organization_id && curren
 const showHistory = computed(() => hasHistory.value && (inHistory.value || (inWorkspace.value && !canEdit.value)))
 const accountHome = computed(() => {
   if (canEdit.value) return '#ozet'
+  if (canReview.value) return '#inceleme'
   return hasHistory.value ? '#gecmis' : '#panel'
 })
 
@@ -114,6 +117,7 @@ async function signOut() {
           <template v-if="currentUser && inAccount">
             <a v-if="canEdit && !inOverview" class="btn outline" href="#ozet">İşletme özeti</a>
             <a v-if="canEdit && !inWorkspace && !inOverview" class="btn outline" href="#panel">Video analizi</a>
+            <a v-if="hasHistory && !inReview" class="btn outline" href="#inceleme">İnceleme kuyruğu</a>
             <a v-if="hasHistory && !showHistory" class="btn outline" href="#gecmis">Analiz geçmişi</a>
             <a v-if="canEdit && !inTeam" class="btn outline" href="#ekip">Ekip ve Yetkiler</a>
             <span>{{ currentUser.name }}</span>
@@ -139,6 +143,12 @@ async function signOut() {
       <p>Bu ekranı yalnızca işletme yöneticileri kullanabilir.</p>
       <a href="#panel">Panele dön</a>
     </main>
+    <ReviewQueue v-if="hasHistory && inReview" :can-review="canReview" />
+    <main v-else-if="currentUser && inReview" class="wrap workspace">
+      <h1>İnceleme kuyruğu</h1>
+      <p>Bu ekranı görüntülemek için bir işletme hesabıyla giriş yapın.</p>
+      <a href="#panel">Panele dön</a>
+    </main>
     <AnalysisHistory v-if="showHistory" :key="page" :can-review="canReview" :can-play-video="canEdit"
       :initial-analysis-id="historyId('analiz')" :initial-event-id="historyId('olay')" />
     <main v-else-if="currentUser && inHistory" class="wrap workspace">
@@ -146,7 +156,7 @@ async function signOut() {
       <p>Bu ekranı görüntülemek için bir işletme hesabıyla giriş yapın.</p>
       <a href="#panel">Panele dön</a>
     </main>
-    <p v-if="(inTeam || inHistory || inOverview || showHistory) && logoutError" class="wrap" role="alert">{{ logoutError }}</p>
+    <p v-if="(inTeam || inHistory || inReview || inOverview || showHistory) && logoutError" class="wrap" role="alert">{{ logoutError }}</p>
     <main v-if="currentUser && (canEdit || currentUser.role === 'platform_admin')" v-show="inWorkspace" class="wrap workspace">
       <h1>{{ currentUser.role === 'platform_admin' ? 'Platform yönetimi' : canEdit ? 'Video analizi' : 'Olay inceleme' }}</h1>
       <p v-if="logoutError" role="alert">{{ logoutError }}</p>
