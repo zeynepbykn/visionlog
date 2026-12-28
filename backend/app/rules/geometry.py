@@ -135,7 +135,6 @@ def bbox_footpoint(bbox_xyxy: Sequence[float]) -> Point:
 
 def point_in_prepared_polygon(point: Point, vertices: PreparedPolygon) -> bool:
     """Önceden doğrulanmış çokgenin içini ve sınırını kontrol eder."""
-    """Önceden doğrulanmış köşelerde noktanın yerini hesaplar."""
     x, y = point
     inside = False
         #bölgenin her kenarına bakılır

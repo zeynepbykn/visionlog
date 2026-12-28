@@ -1,7 +1,7 @@
 """Geçiş sayımı için analiz yapılandırması ve saklanan sonuç sözleşmesi."""
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from app.rules.geometry import prepare_polygon, point_in_polygon, _segments_intersect
+from app.rules.geometry import polygons_intersect, prepare_polygon
 
 
 class PassageConfig(BaseModel):
@@ -13,12 +13,7 @@ class PassageConfig(BaseModel):
     def validate_areas(self):
         a = prepare_polygon(self.start_polygon)
         b = prepare_polygon(self.destination_polygon)
-        intersects = point_in_polygon(a[0], b) or point_in_polygon(b[0], a)
-        intersects = intersects or any(
-            _segments_intersect(p, a[(i + 1) % len(a)], q, b[(j + 1) % len(b)])
-            for i, p in enumerate(a) for j, q in enumerate(b)
-        )
-        if intersects:
+        if polygons_intersect(a, b):
             raise ValueError("Başlangıç ve varış alanları ayrı olmalı ve birbirine değmemelidir.")
         return self
 
