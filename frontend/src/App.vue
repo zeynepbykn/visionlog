@@ -10,6 +10,7 @@ import TeamAccess from './components/TeamAccess.vue'
 import LoginScreen from './components/LoginScreen.vue'
 import { ruleLabels } from './utils/ruleLabels.js'
 import { getEvidenceTime } from './utils/eventTime.js'
+import { formatPassageSummary } from './utils/passageSummary.js'
 import VideoZoneSetup from './components/VideoZoneSetup.vue'
 import EventList from './components/EventList.vue'
 import EventEvidencePanel from './components/EventEvidencePanel.vue'
@@ -58,7 +59,7 @@ const {
   activeAnalysis, activeReady, activeError, stopError, stopNotice, stopping, refreshActive, stopActiveAnalysis,
 } = useActiveAnalysis(canEdit)
 const {
-  uploadedVideoId, savedZoneId, analysisId, analysisStatus, analysisError,
+  uploadedVideoId, savedZoneId, analysisId, analysisStatus, analysisError, passageResult,
   starting, isActive, canStart, eventsRefreshToken, videoZoneSetup, playbackTimeS,
   resetForNewVideo, resetAnalysisView, startSelectedAnalysis,
 } = useAnalysis(canEdit, () => { selectedEvent.value = null }, activeAnalysis, refreshActive)
@@ -189,6 +190,9 @@ async function signOut() {
           </button>
           <p v-if="analysisId !== null" role="status">
             Analiz #{{ analysisId }} · {{ statusLabels[analysisStatus] || analysisStatus }}
+          </p>
+          <p v-if="passageResult" role="status">
+            Geçiş sayımı · {{ formatPassageSummary(passageResult) }}
           </p>
           <p v-if="analysisError" role="alert">{{ analysisError }}</p>
         </template>

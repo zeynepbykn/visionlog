@@ -5,6 +5,7 @@ import EventEvidencePanel from './EventEvidencePanel.vue'
 import { ruleLabels } from '../utils/ruleLabels.js'
 import { getAnalysis, getVideoContentUrl, listAnalysisHistory } from '../services/api.js'
 import { getEvidenceTime } from '../utils/eventTime.js'
+import { formatPassageSummary } from '../utils/passageSummary.js'
 
 const props = defineProps({
   canReview: Boolean, canPlayVideo: Boolean,
@@ -143,6 +144,7 @@ function applyReview(event) {
           <div class="history-name">
             <strong>{{ analysis.video_name }}</strong>
             <span>{{ analysis.zone_name || 'Bölge bilgisi yok' }} · {{ ruleLabels[analysis.rule_type] }}</span>
+            <span v-if="analysis.passage_summary">Geçiş sayımı · {{ formatPassageSummary(analysis.passage_summary) }}</span>
           </div>
           <time :datetime="analysis.created_at">{{ dateFormatter.format(new Date(analysis.created_at)) }}</time>
           <span class="history-state" :data-status="analysis.status">{{ statusLabels[analysis.status] }}</span>
@@ -159,6 +161,9 @@ function applyReview(event) {
       <p>{{ selectedAnalysis.zone_name || 'Bölge bilgisi yok' }} · {{ ruleLabels[selectedAnalysis.rule_type] }} ·
         {{ dateFormatter.format(new Date(selectedAnalysis.created_at)) }} ·
         {{ statusLabels[selectedAnalysis.status] }}</p>
+      <p v-if="selectedAnalysis.passage_result || selectedAnalysis.passage_summary" class="passage-summary" role="status">
+        Geçiş sayımı · {{ formatPassageSummary(selectedAnalysis.passage_result || selectedAnalysis.passage_summary) }}
+      </p>
       <div v-if="canPlayVideo" class="history-player">
         <video v-if="!videoError" ref="video" :src="getVideoContentUrl(selectedAnalysis.video_id)"
           aria-label="Analiz videosu" controls playsinline preload="metadata"
@@ -204,6 +209,7 @@ function applyReview(event) {
 .history-name span, .history time { color: var(--muted); font-size: .9rem; }
 .history-state { font-weight: 700; font-size: .9rem; }
 .history-state[data-status="failed"] { color: #a3223b; }
+.passage-summary { margin: 8px 0 0; color: var(--navy); font-weight: 600; }
 .more { margin-top: 16px; }
 .history-back { margin-bottom: 20px; }
 .history-player { max-width: 900px; margin: 18px auto; }

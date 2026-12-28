@@ -9,6 +9,7 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
   const analysisId = ref(null)
   const analysisStatus = ref('')
   const analysisError = ref('')
+  const passageResult = ref(null)
   const starting = ref(false)
   const eventsRefreshToken = ref(0)
   const videoZoneSetup = ref(null)
@@ -40,6 +41,7 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
     analysisId.value = null
     analysisStatus.value = ''
     analysisError.value = ''
+    passageResult.value = null
     clearSelection()
     playbackTimeS.value = 0
     lastFrameIndex = -1
@@ -56,6 +58,7 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
       if (analysisId.value !== currentAnalysisId) return
       analysisStatus.value = analysis.status
       analysisError.value = analysis.error_message || ''
+      passageResult.value = analysis.passage_result ?? null
       if (frames.length) {
         lastFrameIndex = frames.at(-1).frame_index
         videoZoneSetup.value?.appendAnalysisFrames(frames)
@@ -93,6 +96,7 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
       if (uploadedVideoId.value !== currentVideoId) return
       analysisId.value = analysis.id
       analysisStatus.value = analysis.status
+      passageResult.value = analysis.passage_result ?? null
       playbackTimeS.value = 0
       lastFrameIndex = -1
       stopPolling()
@@ -116,6 +120,7 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
     analysisId,
     analysisStatus,
     analysisError,
+    passageResult,
     starting,
     isActive,
     canStart,
