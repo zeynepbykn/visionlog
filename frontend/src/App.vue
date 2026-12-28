@@ -195,9 +195,15 @@ async function signOut() {
         @playback-time="playbackTimeS = $event"
       >
         <template #analysis>
-          <button class="btn" type="button" :disabled="!canStart" @click="startSelectedAnalysis()">
-            {{ starting ? 'Başlatılıyor…' : 'Analizi başlat' }}
-          </button>
+          <div class="analysis-controls">
+            <button class="btn" type="button" :disabled="!canStart" @click="startSelectedAnalysis()">
+              {{ starting ? 'Başlatılıyor…' : 'Analizi başlat' }}
+            </button>
+            <button v-if="activeAnalysis" type="button" class="btn outline"
+              :disabled="stopping || !!activeAnalysis.cancel_requested_at" @click="stopActiveAnalysis">
+              {{ stopping || activeAnalysis.cancel_requested_at ? 'Durduruluyor…' : 'Analizi durdur' }}
+            </button>
+          </div>
           <p v-if="analysisId !== null" role="status">
             Analiz #{{ analysisId }} · {{ statusLabels[analysisStatus] || analysisStatus }}
           </p>
@@ -212,21 +218,22 @@ async function signOut() {
         Video ve olay işlemleri için bir işletme hesabıyla giriş yapın.
       </p>
 
-      <EventList
-        v-if="analysisId"
-        :analysis-id="analysisId"
-        :selected-event-id="selectedEvent?.id"
-        :refresh-token="eventsRefreshToken"
-        :visible-until-s="archiveStatus ? Infinity : playbackTimeS"
-        :archive-status="archiveStatus"
-        :video-duration="videoZoneSetup?.duration ?? 0"
-        :playback-time="playbackTimeS"
-        :timeline-until="archiveStatus ? Infinity : (videoZoneSetup?.processedUntil ?? -1)"
-        @select-event="selectedEvent = $event"
-        @inspect-event="inspectEvent"
-      />
-      <EventEvidencePanel v-if="selectedEvent" ref="evidencePanel" :event="selectedEvent" :can-review="canReview"
-        :archive-status="archiveStatus" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
+      <div v-if="analysisId" class="workspace-results">
+        <EventList
+          :analysis-id="analysisId"
+          :selected-event-id="selectedEvent?.id"
+          :refresh-token="eventsRefreshToken"
+          :visible-until-s="archiveStatus ? Infinity : playbackTimeS"
+          :archive-status="archiveStatus"
+          :video-duration="videoZoneSetup?.duration ?? 0"
+          :playback-time="playbackTimeS"
+          :timeline-until="archiveStatus ? Infinity : (videoZoneSetup?.processedUntil ?? -1)"
+          @select-event="selectedEvent = $event"
+          @inspect-event="inspectEvent"
+        />
+        <EventEvidencePanel v-if="selectedEvent" ref="evidencePanel" :event="selectedEvent" :can-review="canReview"
+          :archive-status="archiveStatus" @review-event="selectedEvent = $event; eventsRefreshToken += 1" />
+      </div>
     </main>
   </template>
 </template>
