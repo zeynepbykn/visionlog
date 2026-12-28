@@ -25,7 +25,8 @@ def list_analysis_history(
 ):
     """İşletmenin sona ermiş analizlerini en yeni işten başlayarak sayfalar."""
     query = """
-        SELECT a.id, a.video_id, v.filename AS video_name, z.name AS zone_name, a.rule_type, a.status, a.created_at
+        SELECT a.id, a.video_id, v.filename AS video_name, z.name AS zone_name, a.rule_type, a.status, a.created_at,
+               a.passage_result - 'passages' AS passage_summary
         FROM analyses a
         JOIN videos v ON v.id = a.video_id
         LEFT JOIN zones z ON z.id = a.zone_id AND z.video_id = v.id
@@ -101,11 +102,12 @@ def create_analysis(payload: AnalysisCreate, user: dict = Depends(require_editor
             # 3. Yeni analiz kaydını 'queued' durumuyla oluştur
             cur.execute(
                 """
-                INSERT INTO analyses (video_id, zone_id, rule_type, rule_settings, status)
-                VALUES (%s, %s, %s, %s, 'queued')
-                RETURNING id, video_id, zone_id, rule_type, status, error_message, started_at, finished_at, created_at
+                INSERT INTO analyses (video_id, zone_id, rule_type, rule_settings, passage_config, status)
+                VALUES (%s, %s, %s, %s, %s, 'queued')
+                RETURNING id, video_id, zone_id, rule_type, status, error_message, started_at, finished_at, created_at, passage_config, passage_result
                 """,
-                (payload.video_id, payload.zone_id, rule_type, Jsonb(settings)),
+                (payload.video_id, payload.zone_id, rule_type, Jsonb(settings),
+                 Jsonb(payload.passage_config.model_dump()) if payload.passage_config else None),
             )
             analysis = cur.fetchone()
         conn.commit()

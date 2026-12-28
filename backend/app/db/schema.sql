@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS analyses (
     rule_settings JSONB NOT NULL DEFAULT '{"min_consecutive_frames": 3, "missing_timeout_s": 2.0, "min_outside_s": 0.5}'::jsonb,
     rule_type TEXT NOT NULL DEFAULT 'restricted_entry'
         CHECK (rule_type IN ('restricted_entry', 'capacity_exceeded', 'combined')),
+    passage_config JSONB,
+    passage_result JSONB,
     cancel_requested_at TIMESTAMPTZ,
     error_message TEXT,                     -- Analiz hata verirse sebebi buraya yazılır
     started_at TIMESTAMPTZ,

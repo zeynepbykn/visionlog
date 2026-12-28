@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from app.schemas.rule import RuleType
+from app.schemas.passage import PassageConfig, PassageResult, PassageSummary
 
 AnalysisStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
 
@@ -15,6 +16,7 @@ class AnalysisCreate(BaseModel):
     video_id: int
     zone_id: int
     rule_type: RuleType | None = None
+    passage_config: PassageConfig | None = None
 
 
 class AnalysisResponse(BaseModel):
@@ -24,6 +26,8 @@ class AnalysisResponse(BaseModel):
     video_id: int
     zone_id: int | None = None
     rule_type: RuleType
+    passage_config: PassageConfig | None = None
+    passage_result: PassageResult | None = None
     status: AnalysisStatus          # queued, running, completed, failed, cancelled
     cancel_requested_at: datetime | None = None
     error_message: str | None = None
@@ -42,6 +46,7 @@ class ActiveAnalysisResponse(AnalysisResponse):
 
 
 class AnalysisHistoryItem(BaseModel):
+    passage_summary: PassageSummary | None = None
     id: int
     video_id: int
     video_name: str
