@@ -14,6 +14,7 @@ from app.schemas.analysis import (
     ActiveAnalysisResponse, AnalysisCreate, AnalysisDetailResponse, AnalysisHistoryPage,
     AnalysisResponse, EventResponse, EventReview, ReviewQueuePage, ReviewQueueStatus,
 )
+from app.schemas.improvement import EventImprovementResponse, EventImprovementUpsert
 
 router = APIRouter(prefix="/api", tags=["analyses"])
 
@@ -326,6 +327,71 @@ def review_event(event_id: int, payload: EventReview, user: dict = Depends(requi
                 raise HTTPException(status_code=404, detail="Olay bulunamadı.")
         conn.commit()
     return event
+
+
+@router.get("/events/{event_id}/improvement", response_model=EventImprovementResponse | None, tags=["events"])
+def get_event_improvement(event_id: int, user: dict = Depends(require_organization)):
+    """Yetkili işletme kullanıcısına olayın İSG iyileştirme kaydını döndürür."""
+    organization_id = user["organization_id"]
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                "SELECT id FROM events WHERE id = %s AND organization_id = %s",
+                (event_id, organization_id),
+            )
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Olay bulunamadı.")
+            cur.execute(
+                """SELECT event_id, organization_id, created_by, finding, action_taken,
+                          implemented_on, created_at, updated_at
+                   FROM event_improvements
+                   WHERE event_id = %s AND organization_id = %s""",
+                (event_id, organization_id),
+            )
+            return cur.fetchone()
+
+
+@router.put("/events/{event_id}/improvement", response_model=EventImprovementResponse, tags=["events"])
+def upsert_event_improvement(
+    event_id: int,
+    payload: EventImprovementUpsert,
+    user: dict = Depends(require_reviewer),
+):
+    """Olay inceleyicisinin doğrulanmış olaya İSG iyileştirme kaydı eklemesini sağlar."""
+    organization_id = user["organization_id"]
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                "SELECT id, review_status FROM events WHERE id = %s AND organization_id = %s",
+                (event_id, organization_id),
+            )
+            event = cur.fetchone()
+            if event is None:
+                raise HTTPException(status_code=404, detail="Olay bulunamadı.")
+            if event["review_status"] != "confirmed":
+                raise HTTPException(
+                    status_code=422,
+                    detail="İyileştirme kaydı yalnızca doğrulanmış olaylara eklenebilir.",
+                )
+            cur.execute(
+                """INSERT INTO event_improvements
+                   (event_id, organization_id, created_by, finding, action_taken, implemented_on)
+                   VALUES (%s, %s, %s, %s, %s, %s)
+                   ON CONFLICT (event_id) DO UPDATE
+                   SET finding = EXCLUDED.finding,
+                       action_taken = EXCLUDED.action_taken,
+                       implemented_on = EXCLUDED.implemented_on,
+                       updated_at = NOW()
+                   RETURNING event_id, organization_id, created_by, finding, action_taken,
+                             implemented_on, created_at, updated_at""",
+                (
+                    event_id, organization_id, user.get("id"),
+                    payload.finding, payload.action_taken, payload.implemented_on,
+                ),
+            )
+            improvement = cur.fetchone()
+        conn.commit()
+    return improvement
 
 
 @router.get("/events/{event_id}/evidence", tags=["events"])

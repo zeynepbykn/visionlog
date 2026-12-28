@@ -115,6 +115,18 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions (user_id);
 
+-- Doğrulanan iş güvenliği olaylarına bağlanan saha bulgusu ve iyileştirme kaydı.
+CREATE TABLE IF NOT EXISTS event_improvements (
+    event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+    organization_id INTEGER NOT NULL REFERENCES organizations(id),
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    finding TEXT NOT NULL,
+    action_taken TEXT NOT NULL,
+    implemented_on DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- 5. Yabancı anahtar indeksleri (PostgreSQL dış anahtarlara otomatik indeks oluşturmaz)
 CREATE INDEX IF NOT EXISTS idx_videos_organization_id ON videos (organization_id);
 CREATE INDEX IF NOT EXISTS idx_zones_video_id ON zones (video_id);
@@ -122,3 +134,4 @@ CREATE INDEX IF NOT EXISTS idx_analyses_video_id ON analyses (video_id);
 CREATE INDEX IF NOT EXISTS idx_events_analysis_id ON events (analysis_id);
 CREATE INDEX IF NOT EXISTS idx_events_video_id ON events (video_id);
 CREATE INDEX IF NOT EXISTS idx_events_zone_id ON events (zone_id);
+CREATE INDEX IF NOT EXISTS idx_event_improvements_organization_id ON event_improvements (organization_id);
