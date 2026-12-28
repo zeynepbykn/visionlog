@@ -2,7 +2,13 @@
 import { computed, ref, useId, watch } from 'vue'
 import { ruleLabels } from '../utils/ruleLabels.js'
 import { formatVideoClock } from '../utils/eventTime.js'
-import { fetchVideoZones, getEventEvidenceUrl, saveEventReview } from '../services/eventsApi'
+import {
+  fetchEventImprovement,
+  fetchVideoZones,
+  getEventEvidenceUrl,
+  saveEventImprovement,
+  saveEventReview,
+} from '../services/eventsApi'
 
 const props = defineProps({
   archiveStatus: { type: String, default: null },
@@ -16,6 +22,9 @@ const props = defineProps({
 const emit = defineEmits(['review-event'])
 const titleId = useId()
 const reviewNoteId = useId()
+const findingId = useId()
+const actionTakenId = useId()
+const implementedOnId = useId()
 
 const panel = ref(null)
 const imageError = ref(false)
@@ -31,6 +40,14 @@ const statusMessage = ref('')
 const zone = ref(null)
 const zoneError = ref('')
 const savingReview = ref(false)
+const improvement = ref(null)
+const finding = ref('')
+const actionTaken = ref('')
+const implementedOn = ref('')
+const loadingImprovement = ref(false)
+const savingImprovement = ref(false)
+const improvementMessage = ref('')
+const improvementError = ref('')
 
 const evidenceUrl = computed(() => {
   if (!props.event?.id) return ''
@@ -40,6 +57,65 @@ const evidenceUrl = computed(() => {
 function formatTime(seconds) {
   if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) return '—'
   return formatVideoClock(Number(seconds))
+}
+
+function resetImprovementState() {
+  improvement.value = null
+  finding.value = ''
+  actionTaken.value = ''
+  implementedOn.value = ''
+  loadingImprovement.value = false
+  savingImprovement.value = false
+  improvementMessage.value = ''
+  improvementError.value = ''
+}
+
+async function loadImprovement(eventId) {
+  loadingImprovement.value = true
+  improvementError.value = ''
+  try {
+    const record = await fetchEventImprovement(eventId)
+    if (props.event?.id !== eventId) return
+    improvement.value = record
+    finding.value = record?.finding || ''
+    actionTaken.value = record?.action_taken || ''
+    implementedOn.value = record?.implemented_on || ''
+  } catch (error) {
+    if (props.event?.id === eventId) improvementError.value = error.message
+  } finally {
+    if (props.event?.id === eventId) loadingImprovement.value = false
+  }
+}
+
+async function submitImprovement() {
+  if (!props.event || !props.canReview || decision.value !== 'confirmed' || savingImprovement.value) return
+  const cleanFinding = finding.value.trim()
+  const cleanAction = actionTaken.value.trim()
+  if (!cleanFinding || !cleanAction) {
+    improvementError.value = 'Saha bulgusu ve alınacak önlem alanları boş bırakılamaz.'
+    return
+  }
+  const eventId = props.event.id
+  savingImprovement.value = true
+  improvementMessage.value = ''
+  improvementError.value = ''
+  try {
+    const saved = await saveEventImprovement(eventId, {
+      finding: cleanFinding,
+      action_taken: cleanAction,
+      implemented_on: implementedOn.value || null,
+    })
+    if (props.event?.id !== eventId) return
+    improvement.value = saved
+    finding.value = saved.finding
+    actionTaken.value = saved.action_taken
+    implementedOn.value = saved.implemented_on || ''
+    improvementMessage.value = 'İSG iyileştirme kaydı kaydedildi.'
+  } catch (error) {
+    if (props.event?.id === eventId) improvementError.value = error.message
+  } finally {
+    if (props.event?.id === eventId) savingImprovement.value = false
+  }
 }
 
 async function submitDecision(nextDecision) {
@@ -55,6 +131,9 @@ async function submitDecision(nextDecision) {
     statusMessage.value = decision.value === 'confirmed'
       ? 'Değerlendirme kaydedildi: Doğrulandı.'
       : 'Değerlendirme kaydedildi: Yanlış Alarm.'
+    if (decision.value === 'confirmed' && !improvement.value) {
+      void loadImprovement(eventId)
+    }
     emit('review-event', updated)
   } catch (error) {
     if (props.event?.id === eventId) statusMessage.value = error.message
@@ -83,8 +162,13 @@ watch(
     statusMessage.value = ''
     zone.value = null
     zoneError.value = ''
-    if (!event?.video_id || !event?.zone_id) return
+    resetImprovementState()
+    if (!event?.id) return
     const eventId = event.id
+    if (event.review_status === 'confirmed') {
+      void loadImprovement(eventId)
+    }
+    if (!event.video_id || !event.zone_id) return
     try {
       const zones = await fetchVideoZones(event.video_id)
       if (props.event?.id !== eventId) return
@@ -219,6 +303,61 @@ watch(
           <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
         </div>
         <p v-else-if="event.review_note">İnceleme notu: {{ event.review_note }}</p>
+
+        <div v-if="decision === 'confirmed'" class="improvement-section">
+          <h3>İSG İyileştirme Kaydı</h3>
+          <p v-if="loadingImprovement" role="status">İyileştirme kaydı yükleniyor…</p>
+          <p v-if="improvementError" role="alert">{{ improvementError }}</p>
+
+          <form v-if="canReview" class="improvement-form" @submit.prevent="submitImprovement">
+            <label :for="findingId">Saha bulgusu</label>
+            <textarea
+              :id="findingId"
+              v-model="finding"
+              rows="2"
+              :disabled="savingImprovement || loadingImprovement"
+              maxlength="1000"
+              placeholder="Örn. Yaya yolu paletlerle daralmış."
+              required
+            />
+
+            <label :for="actionTakenId">Alınacak / uygulanan önlem</label>
+            <textarea
+              :id="actionTakenId"
+              v-model="actionTaken"
+              rows="2"
+              :disabled="savingImprovement || loadingImprovement"
+              maxlength="1000"
+              placeholder="Örn. Paletler makine çevresinden taşındı."
+              required
+            />
+
+            <label :for="implementedOnId">Uygulama tarihi (isteğe bağlı)</label>
+            <input
+              :id="implementedOnId"
+              v-model="implementedOn"
+              type="date"
+              :disabled="savingImprovement || loadingImprovement"
+            />
+
+            <button type="submit" :disabled="savingImprovement || loadingImprovement">
+              {{ savingImprovement ? 'Kaydediliyor…' : 'İyileştirme kaydını kaydet' }}
+            </button>
+            <p v-if="improvementMessage" role="status">{{ improvementMessage }}</p>
+          </form>
+
+          <dl v-else-if="improvement" class="meta-list improvement-meta">
+            <dt>Saha bulgusu</dt>
+            <dd>{{ improvement.finding }}</dd>
+            <dt>Önlem</dt>
+            <dd>{{ improvement.action_taken }}</dd>
+            <dt>Uygulama tarihi</dt>
+            <dd>{{ improvement.implemented_on || 'Henüz belirlenmedi' }}</dd>
+          </dl>
+          <p v-else-if="!loadingImprovement && !improvementError" class="caption">
+            Bu doğrulanmış olay için henüz iyileştirme kaydı eklenmemiş.
+          </p>
+        </div>
       </div>
     </div>
   </section>
@@ -271,5 +410,25 @@ watch(
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+.improvement-section {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.improvement-section h3 {
+  font-size: 1.05rem;
+  margin-bottom: 0.5rem;
+}
+.improvement-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.improvement-form button {
+  align-self: start;
+}
+.improvement-meta {
+  margin-top: 0.5rem;
 }
 </style>

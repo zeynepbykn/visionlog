@@ -43,3 +43,19 @@ export function saveEventReview(eventId, decision, note) {
     json: { decision, note },
   })
 }
+
+export function fetchEventImprovement(eventId) {
+  return apiRequest(`/api/events/${encodeURIComponent(eventId)}/improvement`, {
+    signal: AbortSignal.timeout(10000),
+  })
+}
+
+export function saveEventImprovement(eventId, payload) {
+  return apiRequest(`/api/events/${encodeURIComponent(eventId)}/improvement`, {
+    method: 'PUT',
+    json: payload,
+    messages: {
+      403: 'İyileştirme kaydı ekleme yetkiniz yok.',
+    },
+  })
+}
