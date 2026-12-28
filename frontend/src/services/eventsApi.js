@@ -26,6 +26,17 @@ export function fetchAnalysisFrames(analysisId, afterFrameIndex = null) {
   return apiRequest(url, { signal: AbortSignal.timeout(10000) })
 }
 
+export function fetchReviewQueue({ status = 'pending', beforeId = null, limit = 20 } = {}) {
+  const query = new URLSearchParams({ status, limit: String(limit) })
+  if (beforeId !== null) query.set('before_id', String(beforeId))
+  return apiRequest(`/api/events?${query}`, {
+    signal: AbortSignal.timeout(10000),
+    messages: {
+      403: 'İnceleme kuyruğunu görüntüleme yetkiniz yok.',
+    },
+  })
+}
+
 export function saveEventReview(eventId, decision, note) {
   return apiRequest(`/api/events/${encodeURIComponent(eventId)}/review`, {
     method: 'PUT',
