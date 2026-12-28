@@ -11,7 +11,8 @@ from app.db.analysis_lock import recover_interrupted
 from app.db.database import get_connection
 from app.auth import require_editor, require_organization, require_reviewer
 from app.schemas.analysis import (
-    ActiveAnalysisResponse, AnalysisCreate, AnalysisDetailResponse, AnalysisHistoryPage, AnalysisResponse, EventResponse, EventReview,
+    ActiveAnalysisResponse, AnalysisCreate, AnalysisDetailResponse, AnalysisHistoryPage,
+    AnalysisResponse, EventResponse, EventReview, ReviewQueuePage, ReviewQueueStatus,
 )
 
 router = APIRouter(prefix="/api", tags=["analyses"])
@@ -245,6 +246,63 @@ def list_analysis_frames(
                     (analysis_id, after_frame_index),
                 )
             return cur.fetchall()
+
+
+@router.get("/events", response_model=ReviewQueuePage, tags=["events"])
+def list_review_queue(
+    status: ReviewQueueStatus = Query(default="pending"),
+    before_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=20, ge=1, le=50),
+    user: dict = Depends(require_organization),
+):
+    """İşletmenin olaylarını inceleme durumuna göre en yenisinden başlayarak sayfalar."""
+    organization_id = user["organization_id"]
+    query = """
+        SELECT e.id, e.organization_id, e.analysis_id, e.video_id, e.zone_id, e.track_id,
+               e.event_type, e.started_at_s, e.ended_at_s, e.evidence_timestamp_s,
+               e.confidence, e.metadata, e.review_status, e.review_note, e.reviewed_at,
+               e.created_at, v.filename AS video_name, z.name AS zone_name,
+               a.status AS analysis_status
+        FROM events e
+        JOIN analyses a ON a.id = e.analysis_id AND a.video_id = e.video_id
+        JOIN videos v ON v.id = a.video_id
+        LEFT JOIN zones z ON z.id = e.zone_id AND z.video_id = v.id
+        WHERE v.organization_id = %s AND e.organization_id = %s
+    """
+    params: list = [organization_id, organization_id]
+    if status == "pending":
+        query += " AND e.review_status IS NULL"
+    elif status in {"confirmed", "false_positive"}:
+        query += " AND e.review_status = %s"
+        params.append(status)
+    if before_id is not None:
+        query += " AND e.id < %s"
+        params.append(before_id)
+    query += " ORDER BY e.id DESC LIMIT %s"
+    params.append(limit + 1)
+
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(query, params)
+            rows = cur.fetchall()
+            cur.execute(
+                """
+                SELECT COUNT(*) AS total
+                FROM events e
+                JOIN analyses a ON a.id = e.analysis_id AND a.video_id = e.video_id
+                JOIN videos v ON v.id = a.video_id
+                WHERE v.organization_id = %s AND e.organization_id = %s
+                      AND e.review_status IS NULL
+                """,
+                (organization_id, organization_id),
+            )
+            pending_count = cur.fetchone()["total"]
+
+    return {
+        "items": rows[:limit],
+        "pending_count": pending_count,
+        "next_before_id": rows[limit - 1]["id"] if len(rows) > limit else None,
+    }
 
 
 @router.put("/events/{event_id}/review", response_model=EventResponse, tags=["events"])

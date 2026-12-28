@@ -8,6 +8,7 @@ from app.schemas.rule import RuleType
 from app.schemas.passage import PassageConfig, PassageResult, PassageSummary
 
 AnalysisStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
+ReviewQueueStatus = Literal["pending", "confirmed", "false_positive", "all"]
 
 
 class AnalysisCreate(BaseModel):
@@ -88,3 +89,19 @@ class EventReview(BaseModel):
 
     decision: Literal["confirmed", "false_positive"]
     note: str = ""
+
+
+class ReviewQueueItem(EventResponse):
+    """İnceleme kuyruğunda olayla birlikte video, bölge ve analiz durumunu taşır."""
+
+    video_name: str
+    zone_name: str | None = None
+    analysis_status: AnalysisStatus
+
+
+class ReviewQueuePage(BaseModel):
+    """İnceleme kuyruğunun sayfalanmış yanıtı."""
+
+    items: list[ReviewQueueItem]
+    pending_count: int
+    next_before_id: int | None
