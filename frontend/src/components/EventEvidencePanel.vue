@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, useId, watch } from 'vue'
 import { ruleLabels } from '../utils/ruleLabels.js'
+import { formatVideoClock } from '../utils/eventTime.js'
 import { fetchVideoZones, getEventEvidenceUrl, saveEventReview } from '../services/eventsApi'
 
 const props = defineProps({
@@ -37,8 +38,8 @@ const evidenceUrl = computed(() => {
 })
 
 function formatTime(seconds) {
-  if (seconds === null || seconds === undefined) return '—'
-  return `${Number(seconds).toFixed(1)} sn`
+  if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) return '—'
+  return formatVideoClock(Number(seconds))
 }
 
 async function submitDecision(nextDecision) {

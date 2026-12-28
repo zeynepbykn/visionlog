@@ -115,11 +115,11 @@ async function signOut() {
         <a v-if="!inAccount" href="#sorular">Sık sorulanlar</a>
         <div class="account">
           <template v-if="currentUser && inAccount">
-            <a v-if="canEdit && !inOverview" class="btn outline" href="#ozet">İşletme özeti</a>
-            <a v-if="canEdit && !inWorkspace && !inOverview" class="btn outline" href="#panel">Video analizi</a>
-            <a v-if="hasHistory && !inReview" class="btn outline" href="#inceleme">İnceleme kuyruğu</a>
-            <a v-if="hasHistory && !showHistory" class="btn outline" href="#gecmis">Analiz geçmişi</a>
-            <a v-if="canEdit && !inTeam" class="btn outline" href="#ekip">Ekip ve Yetkiler</a>
+            <a v-if="canEdit" class="btn outline" href="#ozet" :aria-current="inOverview ? 'page' : undefined">İşletme özeti</a>
+            <a v-if="canEdit" class="btn outline" href="#panel" :aria-current="inWorkspace ? 'page' : undefined">Video analizi</a>
+            <a v-if="hasHistory" class="btn outline" href="#inceleme" :aria-current="inReview ? 'page' : undefined">İnceleme kuyruğu</a>
+            <a v-if="hasHistory" class="btn outline" href="#gecmis" :aria-current="showHistory ? 'page' : undefined">Analiz geçmişi</a>
+            <a v-if="canEdit" class="btn outline" href="#ekip" :aria-current="inTeam ? 'page' : undefined">Ekip ve Yetkiler</a>
             <span>{{ currentUser.name }}</span>
             <button @click="signOut">Çıkış yap</button>
           </template>

@@ -95,7 +95,6 @@ async function closeAccess() {
         <h1>Ekip ve Yetkiler</h1>
         <p>İşletmenizdeki çalışanları ekleyin ve olay kayıtlarına erişimlerini yönetin.</p>
       </div>
-      <a class="btn outline" href="#panel">Analiz paneline dön</a>
     </header>
 
     <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
@@ -166,7 +165,7 @@ async function closeAccess() {
 <style scoped>
 .team { padding-block: 38px 90px; }
 .team-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
-.team-heading h1 { font-size: 36px; }
+.team-heading h1 { font-size: 36px; font-weight: 850; }
 .team-heading p { margin: 8px 0 0; }
 .team-layout { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: 24px; align-items: start; }
 .employee-form, .employee-list { border: 1px solid var(--line); border-radius: 8px; padding: clamp(16px, 2vw, 24px); }

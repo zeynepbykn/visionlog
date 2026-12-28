@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, useId, watch } from 'vue'
 import EventTimeline from './EventTimeline.vue'
-import { getEvidenceTime } from '../utils/eventTime.js'
+import { formatVideoClock, getEvidenceTime } from '../utils/eventTime.js'
 import { fetchAnalysisEvents } from '../services/eventsApi'
 
 const props = defineProps({
@@ -80,8 +80,8 @@ function formatEventType(type) {
 }
 
 function formatTime(seconds) {
-  if (seconds === null || seconds === undefined) return '—'
-  return `${Number(seconds).toFixed(1)} sn`
+  if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) return '—'
+  return formatVideoClock(Number(seconds))
 }
 
 let requestSequence = 0
