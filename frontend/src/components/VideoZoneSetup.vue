@@ -91,6 +91,20 @@ const passageConfig = computed(() => {
   if (passageTarget.value !== null || !start.length || !destination.length || passageError.value) return null
   return { start_polygon: start, destination_polygon: destination }
 })
+const hasAnyPassagePoint = computed(() =>
+  passagePoints.value.start.length > 0 || passagePoints.value.destination.length > 0)
+const passageBlocking = computed(() =>
+  passageTarget.value !== null || Boolean(passageError.value)
+  || (hasAnyPassagePoint.value && passageConfig.value === null))
+const passageStatusText = computed(() => {
+  if (passageError.value) return passageError.value
+  if (passageTarget.value !== null) return "Çizimi tamamladıktan sonra 'Geçiş çizimini bitir' düğmesine tıklayın."
+  if (hasAnyPassagePoint.value && passageConfig.value === null) {
+    return 'Geçiş sayımı için hem başlangıç hem varış alanını çizin veya alanları temizleyin.'
+  }
+  if (passageConfig.value) return 'Geçiş alanları hazır; analizle birlikte sayım yapılacak.'
+  return 'İsteğe bağlı: Başlangıç ve varış alanlarını ayrı ayrı çizin.'
+})
 
 function selectPassageArea(target) {
   if (!canEditDrawing.value || savedZoneId.value === null) return
@@ -115,7 +129,7 @@ function newRegion() {
     resetPlayback()
     emit('zone-changed')
   }
-  passageTarget.value = null
+  clearPassageAreas()
   savedZoneId.value = null
   points.value = []
   restrictedEntry.value = false
@@ -187,7 +201,7 @@ function selectSavedZone(zone) {
   capacityEnabled.value = zone.max_people !== null
   maxPeople.value = zone.max_people ?? ''
   savedZoneId.value = zone.id
-  finishPassageDrawing()
+  clearPassageAreas()
   message.value = 'Kayıtlı bölge seçildi. Analizi başlatabilirsiniz.'
 }
 
@@ -273,7 +287,7 @@ function toggleDrawing() {
 
 defineExpose({
   duration, processedUntil, seekToEvidence, startProgressivePlayback, appendAnalysisFrames,
-  finishProgressivePlayback, passageConfig,
+  finishProgressivePlayback, passageConfig, passageBlocking,
 })
 
 onBeforeUnmount(releasePreview)
@@ -419,7 +433,7 @@ onBeforeUnmount(releasePreview)
               @click="clearPassageAreas">Geçiş alanlarını temizle</button>
           </fieldset>
           <p id="passage-drawing-status" role="status">
-            {{ passageError || (passageConfig ? 'Geçiş alanları çizildi.' : 'Başlangıç ve varış alanlarını ayrı ayrı çizin.') }}
+            {{ passageStatusText }}
           </p>
           <slot name="analysis" />
           <button class="btn outline" type="button" :disabled="analysisLocked" @click="newRegion">Yeni bölge çiz</button>

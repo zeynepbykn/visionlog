@@ -22,10 +22,12 @@ export function createZone(videoId, zone) {
   })
 }
 
-export function startAnalysis(videoId, zoneId) {
+export function startAnalysis(videoId, zoneId, passageConfig = null) {
+  const body = { video_id: videoId, zone_id: zoneId }
+  if (passageConfig !== null) body.passage_config = passageConfig
   return apiRequest('/api/analyses', {
     method: 'POST',
-    json: { video_id: videoId, zone_id: zoneId },
+    json: body,
     messages: { 409: 'Önceki analiz sürüyor veya sırada bekliyor. Tamamlandığında tekrar deneyin.' },
   })
 }

@@ -20,7 +20,8 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
 
   const isActive = computed(() => ['queued', 'running'].includes(analysisStatus.value))
   const canStart = computed(() => canEdit.value && uploadedVideoId.value !== null
-    && savedZoneId.value !== null && !starting.value && !isActive.value && !activeAnalysis.value)
+    && savedZoneId.value !== null && !starting.value && !isActive.value && !activeAnalysis.value
+    && !videoZoneSetup.value?.passageBlocking)
 
   function stopPolling() {
     retryAt = 0
@@ -87,7 +88,8 @@ export function useAnalysis(canEdit, clearSelection, activeAnalysis, refreshActi
     analysisError.value = ''
     clearSelection()
     try {
-      const analysis = await startAnalysis(currentVideoId, savedZoneId.value)
+      const passageConfig = videoZoneSetup.value?.passageConfig ?? null
+      const analysis = await startAnalysis(currentVideoId, savedZoneId.value, passageConfig)
       if (uploadedVideoId.value !== currentVideoId) return
       analysisId.value = analysis.id
       analysisStatus.value = analysis.status
