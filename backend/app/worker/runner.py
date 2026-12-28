@@ -15,6 +15,9 @@ from psycopg.types.json import Jsonb
 from app.config import get_storage_dir
 from app.db.analysis_lock import LOCK_NAMESPACE, recover_interrupted
 from app.db.database import get_connection
+from app.db.passages import save_passage_result
+from app.rules.passage_counter import PassageCounter, PassageSummary
+from app.schemas.passage import PassageConfig, PassageResult
 from app.schemas.rule import CapacitySettings, CombinedRuleSettings, RestrictedEntrySettings
 from app.worker.pipeline import AnalysisCancelled, process_video_zones
 
@@ -27,7 +30,10 @@ def claim_queued_analysis(analysis_id: int | None = None) -> Iterator[dict[str, 
     with get_connection() as conn:
         recover_interrupted(conn)
         with conn.cursor(row_factory=dict_row) as cur:
-            query = "SELECT id, video_id, zone_id, rule_type, rule_settings FROM analyses WHERE status = 'queued'"
+            query = (
+                "SELECT id, video_id, zone_id, rule_type, rule_settings, passage_config "
+                "FROM analyses WHERE status = 'queued'"
+            )
             params = ()
             if analysis_id is not None:
                 query += " AND id = %s"
@@ -61,11 +67,52 @@ def load_video_and_zones(video_id: int, zone_id: int | None) -> tuple[str, int, 
     return video["file_path"], video["organization_id"], zones
 
 
-def update_analysis_status(analysis_id: int, status: str, error_message: str | None = None) -> None:
+def _to_passage_result(summary: PassageSummary, is_partial: bool) -> PassageResult:
+    return PassageResult(
+        completed_count=summary.completed_count,
+        returned_count=summary.returned_count,
+        uncertain_count=summary.uncertain_count,
+        is_partial=is_partial,
+        passages=[
+            {
+                "track_id": passage.track_id,
+                "start_frame": passage.start_frame,
+                "end_frame": passage.end_frame,
+                "status": passage.status.value,
+            }
+            for passage in summary.passages
+        ],
+    )
+
+
+def _build_passage_counter(analysis: dict[str, Any]) -> PassageCounter | None:
+    raw_config = analysis.get("passage_config")
+    if raw_config is None:
+        return None
+    config = PassageConfig.model_validate(raw_config)
+    return PassageCounter(config.start_polygon, config.destination_polygon)
+
+
+def update_analysis_status(
+    analysis_id: int,
+    status: str,
+    error_message: str | None = None,
+    *,
+    passage_summary: PassageSummary | None = None,
+) -> None:
     if status not in {"completed", "failed", "cancelled"}:
         raise ValueError("Geçersiz bitiş durumu")
     with get_connection() as conn:
         with conn.cursor() as cur:
+            if passage_summary is not None:
+                row = conn.execute(
+                    "SELECT cancel_requested_at FROM analyses WHERE id = %s FOR UPDATE",
+                    (analysis_id,),
+                ).fetchone()
+                if row is None:
+                    raise RuntimeError("Analiz durumu güncellenemedi")
+                is_partial = status != "completed" or row[0] is not None
+                save_passage_result(conn, analysis_id, _to_passage_result(passage_summary, is_partial))
             cur.execute(
                 """UPDATE analyses
                    SET status = CASE WHEN cancel_requested_at IS NOT NULL THEN 'cancelled' ELSE %s END,
@@ -182,6 +229,7 @@ class FrameSink:
 def run_analysis(
     analysis: dict[str, Any], tracker_factory: Any = None, on_event: Any = None,
     should_cancel: Callable[[], bool] | None = None,
+    on_passage_summary: Callable[[PassageSummary], None] | None = None,
 ) -> None:
     if should_cancel is not None and should_cancel():
         raise AnalysisCancelled
@@ -192,6 +240,7 @@ def run_analysis(
     }[analysis["rule_type"]]
     rule_settings = settings_model.model_validate(analysis["rule_settings"])
     video_path, organization_id, zones = load_video_and_zones(analysis["video_id"], analysis["zone_id"])
+    passage_counter = _build_passage_counter(analysis)
     if tracker_factory is None:
         from app.vision.person_tracker import PersonTracker
 
@@ -210,9 +259,12 @@ def run_analysis(
             on_frame=frames,
             should_cancel=should_cancel,
             rule_settings=rule_settings,
+            passage_counter=passage_counter,
         )
     finally:
         frames.flush()
+        if passage_counter is not None and on_passage_summary is not None:
+            on_passage_summary(passage_counter.finish())
 
 
 def cancellation_probe(analysis_id: int) -> Callable[[], bool]:
@@ -238,18 +290,35 @@ def run_once() -> bool:
     with claim_queued_analysis() as analysis:
         if analysis is None:
             return False
+        passage_summary: PassageSummary | None = None
+
+        def capture_summary(summary: PassageSummary) -> None:
+            nonlocal passage_summary
+            passage_summary = summary
+
+        def finalize(status: str, error_message: str | None = None) -> None:
+            args = (analysis["id"], status) if error_message is None else (analysis["id"], status, error_message)
+            if passage_summary is None:
+                update_analysis_status(*args)
+            else:
+                update_analysis_status(*args, passage_summary=passage_summary)
+
         try:
-            run_analysis(analysis, should_cancel=cancellation_probe(analysis["id"]))
+            run_analysis(
+                analysis,
+                should_cancel=cancellation_probe(analysis["id"]),
+                on_passage_summary=capture_summary,
+            )
         except AnalysisCancelled:
-            update_analysis_status(analysis["id"], "cancelled")
+            finalize("cancelled")
         except KeyboardInterrupt:
-            update_analysis_status(analysis["id"], "failed", "Analiz kesintiye uğradı. Lütfen yeniden başlatın.")
+            finalize("failed", "Analiz kesintiye uğradı. Lütfen yeniden başlatın.")
             raise
         except Exception:
             logger.exception("Analiz %s başarısız oldu", analysis["id"])
-            update_analysis_status(analysis["id"], "failed", "Analiz işlenemedi; worker günlüğünü inceleyin.")
+            finalize("failed", "Analiz işlenemedi; worker günlüğünü inceleyin.")
         else:
-            update_analysis_status(analysis["id"], "completed")
+            finalize("completed")
         return True
 
 

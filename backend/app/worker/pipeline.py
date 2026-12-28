@@ -7,6 +7,7 @@ from typing import Any
 from app.rules.capacity_engine import CapacityEngine
 from app.rules.event_engine import EventEngine
 from app.rules.geometry import build_zone_frame_result, prepare_polygon
+from app.rules.passage_counter import PassageCounter
 from app.schemas.rule import CapacitySettings, CombinedRuleSettings, RestrictedEntrySettings
 
 
@@ -26,6 +27,7 @@ def process_video_zones(
     on_frame: Callable[[dict[str, Any]], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
     rule_settings: RestrictedEntrySettings | CapacitySettings | CombinedRuleSettings | None = None,
+    passage_counter: PassageCounter | None = None,
 ) -> None:
     """Her kareyi bütün bölgelerde değerlendirip değişen olayları iletir.
 
@@ -61,6 +63,8 @@ def process_video_zones(
             raise AnalysisCancelled
         last_timestamp_s = frame_data["timestamp_s"]
         last_frame = raw_frame
+        if passage_counter is not None:
+            passage_counter.process_frame(frame_data)
         visual_detections = [
             {
                 "track_id": track.get("track_id"),
